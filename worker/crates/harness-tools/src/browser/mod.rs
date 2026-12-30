@@ -1439,32 +1439,7 @@ impl BrowserManager {
             BrowserInputKind::MousePressed
             | BrowserInputKind::MouseReleased
             | BrowserInputKind::MouseMoved => {
-                let mouse_type = match kind {
-                    BrowserInputKind::MousePressed => "mousePressed",
-                    BrowserInputKind::MouseReleased => "mouseReleased",
-                    _ => "mouseMoved",
-                };
-                let mut params = json!({
-                    "type": mouse_type,
-                    "x": input.x,
-                    "y": input.y,
-                    "modifiers": input.modifiers,
-                });
-                if kind != BrowserInputKind::MouseMoved {
-                    let button = if input.button.is_empty() {
-                        "left"
-                    } else {
-                        input.button.as_str()
-                    };
-                    if let Some(obj) = params.as_object_mut() {
-                        obj.insert("button".to_string(), json!(button));
-                        obj.insert("clickCount".to_string(), json!(input.click_count.max(1)));
-                        obj.insert(
-                            "buttons".to_string(),
-                            json!(if kind == BrowserInputKind::MousePressed { 1 } else { 0 }),
-                        );
-                    }
-                }
+                let params = build_mouse_dispatch_params(kind, &input);
                 let _ = conn
                     .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
                     .await;
@@ -2597,6 +2572,66 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+fn mouse_button_bitmask(button: &str) -> u8 {
+    match button {
+        "left" => 1,
+        "right" => 2,
+        "middle" => 4,
+        "back" => 8,
+        "forward" => 16,
+        _ => 0,
+    }
+}
+
+fn build_mouse_dispatch_params(kind: BrowserInputKind, input: &BrowserInputEvent) -> Value {
+    let mouse_type = match kind {
+        BrowserInputKind::MousePressed => "mousePressed",
+        BrowserInputKind::MouseReleased => "mouseReleased",
+        _ => "mouseMoved",
+    };
+    let mut params = json!({
+        "type": mouse_type,
+        "x": input.x,
+        "y": input.y,
+        "modifiers": input.modifiers,
+    });
+    if let Some(obj) = params.as_object_mut() {
+        match kind {
+            BrowserInputKind::MousePressed => {
+                let button = if input.button.is_empty() {
+                    "left"
+                } else {
+                    input.button.as_str()
+                };
+                let buttons = mouse_button_bitmask(button).max(1);
+                obj.insert("button".to_string(), json!(button));
+                obj.insert("clickCount".to_string(), json!(input.click_count.max(1)));
+                obj.insert("buttons".to_string(), json!(buttons));
+            }
+            BrowserInputKind::MouseReleased => {
+                let button = if input.button.is_empty() {
+                    "left"
+                } else {
+                    input.button.as_str()
+                };
+                obj.insert("button".to_string(), json!(button));
+                obj.insert("clickCount".to_string(), json!(input.click_count.max(1)));
+                obj.insert("buttons".to_string(), json!(0));
+            }
+            BrowserInputKind::MouseMoved => {
+                let button = input.button.trim();
+                let buttons = mouse_button_bitmask(button);
+                obj.insert("buttons".to_string(), json!(buttons));
+                if buttons != 0 {
+                    obj.insert("button".to_string(), json!(button));
+                }
+            }
+            _ => {}
+        }
+    }
+    params
+}
+
 #[cfg(test)]
 mod tests {
     use super::cdp::parse_devtools_active_port;
@@ -3225,5 +3260,79 @@ mod tests {
         assert!(ok_msg.contains("用户主动关闭了浏览器标签页"));
 
         mgr.shutdown().await;
+    }
+
+    #[test]
+    fn mouse_drag_dispatch_params_include_buttons_bitmask() {
+        let down = build_mouse_dispatch_params(
+            BrowserInputKind::MousePressed,
+            &BrowserInputEvent {
+                x: 100.0,
+                y: 200.0,
+                button: "left".to_string(),
+                click_count: 1,
+                modifiers: 0,
+                ..Default::default()
+            },
+        );
+        assert_eq!(down["type"], "mousePressed");
+        assert_eq!(down["button"], "left");
+        assert_eq!(down["buttons"], 1);
+
+        let drag = build_mouse_dispatch_params(
+            BrowserInputKind::MouseMoved,
+            &BrowserInputEvent {
+                x: 160.0,
+                y: 202.0,
+                button: "left".to_string(),
+                modifiers: 0,
+                ..Default::default()
+            },
+        );
+        assert_eq!(drag["type"], "mouseMoved");
+        assert_eq!(drag["button"], "left");
+        assert_eq!(drag["buttons"], 1);
+
+        let right_drag = build_mouse_dispatch_params(
+            BrowserInputKind::MouseMoved,
+            &BrowserInputEvent {
+                x: 170.0,
+                y: 202.0,
+                button: "right".to_string(),
+                modifiers: 0,
+                ..Default::default()
+            },
+        );
+        assert_eq!(right_drag["button"], "right");
+        assert_eq!(right_drag["buttons"], 2);
+
+        let hover = build_mouse_dispatch_params(
+            BrowserInputKind::MouseMoved,
+            &BrowserInputEvent {
+                x: 180.0,
+                y: 205.0,
+                button: String::new(),
+                modifiers: 0,
+                ..Default::default()
+            },
+        );
+        assert_eq!(hover["type"], "mouseMoved");
+        assert_eq!(hover["buttons"], 0);
+        assert!(hover.get("button").is_none());
+
+        let up = build_mouse_dispatch_params(
+            BrowserInputKind::MouseReleased,
+            &BrowserInputEvent {
+                x: 260.0,
+                y: 203.0,
+                button: "left".to_string(),
+                click_count: 1,
+                modifiers: 0,
+                ..Default::default()
+            },
+        );
+        assert_eq!(up["type"], "mouseReleased");
+        assert_eq!(up["button"], "left");
+        assert_eq!(up["buttons"], 0);
     }
 }

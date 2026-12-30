@@ -403,13 +403,20 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
 
     override func mouseDragged(with event: NSEvent) {
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastDragSentAt >= 0.025 else { return }
+        guard now - lastDragSentAt >= 0.016 else { return }
         lastDragSentAt = now
-        sendMouse(.mouseMoved, event)
+        sendMouse(.mouseMoved, event, button: "left")
     }
 
     override func rightMouseDown(with event: NSEvent) {
         sendMouse(.mousePressed, event, button: "right")
+    }
+
+    override func rightMouseDragged(with event: NSEvent) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastDragSentAt >= 0.016 else { return }
+        lastDragSentAt = now
+        sendMouse(.mouseMoved, event, button: "right")
     }
 
     override func rightMouseUp(with event: NSEvent) {

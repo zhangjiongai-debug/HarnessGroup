@@ -468,6 +468,8 @@ final class EndpointStore: ObservableObject {
     private var browserPrevInspector: (show: Bool, tab: InspectorTab)?
     private var browserStreamTask: Task<Void, Never>?
     private var activeQuicBrowser: QuicBrowserSession?
+    private var browserInputQueue: [(sessionID: String, input: BrowserInputEventDTO)] = []
+    private var browserInputDrainTask: Task<Void, Never>?
     private var browserStreamSessionID: String = ""
     private var browserUsedInActiveRun = false
     private var browserHideWhenReturned = false
@@ -3602,6 +3604,9 @@ extension EndpointStore {
         browserStreamTask = nil
         activeQuicBrowser?.close()
         activeQuicBrowser = nil
+        browserInputQueue.removeAll()
+        browserInputDrainTask?.cancel()
+        browserInputDrainTask = nil
         browserStreamSessionID = ""
         browserTransportMode = ""
     }
@@ -3641,16 +3646,35 @@ extension EndpointStore {
     }
 
     func sendBrowserInput(_ input: BrowserInputEventDTO) {
-        guard let client = activeClient, !selectedSessionID.isEmpty else { return }
+        guard activeClient != nil, !selectedSessionID.isEmpty else { return }
         let sid = selectedSessionID
-        let quic = activeQuicBrowser
-        Task {
-            if let quic {
-                if (try? await quic.sendInput(input)) != nil {
-                    return
+        // Coalesce consecutive mouseMoved events with the same button if the network
+        // lags behind, while keeping mousePressed / mouseReleased / key strictly in order.
+        if input.kind == .mouseMoved,
+           let last = browserInputQueue.last,
+           last.sessionID == sid,
+           last.input.kind == .mouseMoved,
+           last.input.button == input.button {
+            browserInputQueue[browserInputQueue.count - 1] = (sid, input)
+        } else {
+            browserInputQueue.append((sid, input))
+        }
+        guard browserInputDrainTask == nil else { return }
+        browserInputDrainTask = Task { @MainActor [weak self] in
+            defer { self?.browserInputDrainTask = nil }
+            while let self, !Task.isCancelled, !self.browserInputQueue.isEmpty {
+                let item = self.browserInputQueue.removeFirst()
+                guard let client = self.activeClient else {
+                    self.browserInputQueue.removeAll()
+                    break
                 }
+                if let quic = self.activeQuicBrowser {
+                    if (try? await quic.sendInput(item.input)) != nil {
+                        continue
+                    }
+                }
+                try? await client.sendBrowserInput(sessionID: item.sessionID, input: item.input)
             }
-            try? await client.sendBrowserInput(sessionID: sid, input: input)
         }
     }
 
