@@ -1,6 +1,75 @@
 import CoreGraphics
 import Foundation
 
+enum BrowserInputMode {
+    case preview, takeOverOnPress, user
+
+    static func resolve(
+        page: BrowserPageStateDTO?, floating: Bool, takeoverPending: Bool, paymentPending: Bool
+    ) -> Self {
+        guard let page, page.active else { return .preview }
+        if page.controller == .user { return .user }
+        // A login window can appear before browser_handoff reaches the Worker.
+        // Only a deliberate press may request control. Payment prompts retain their own controls.
+        guard !paymentPending, !page.paymentPromptPending,
+              takeoverPending || (floating && page.loginPage) else { return .preview }
+        return .takeOverOnPress
+    }
+}
+
+/// Controller changes share the same FIFO as input, including the first press of a takeover.
+struct BrowserInputQueue {
+    enum Command: Equatable {
+        case controller(BrowserControllerDTO)
+        case input(BrowserInputEventDTO)
+    }
+
+    private var commands: [Command] = []
+    private var pressedButton: String?
+
+    mutating func setController(_ controller: BrowserControllerDTO) {
+        if controller == .ai { pressedButton = nil }
+        commands.append(.controller(controller))
+    }
+
+    mutating func enqueue(_ input: BrowserInputEventDTO, mode: BrowserInputMode, direct: Bool) {
+        guard mode != .preview else { return }
+        let button = input.button ?? ""
+        switch input.kind {
+        case .mousePressed:
+            if mode == .takeOverOnPress { setController(.user) }
+            pressedButton = button
+        case .mouseMoved where !button.isEmpty:
+            // Keep the captured drag while the new controller state is in flight.
+            guard pressedButton == button else { return }
+        case .mouseReleased:
+            guard pressedButton == button else { return }
+            pressedButton = nil
+        default:
+            guard mode == .user else { return }
+        }
+        // Only merge adjacent moves. Direct streams can retain finer samples than unary relay RPCs.
+        if input.kind == .mouseMoved, case .input(let last) = commands.last,
+           last.kind == .mouseMoved, last.button == input.button {
+            let distance = hypot((input.x ?? 0) - (last.x ?? 0), (input.y ?? 0) - (last.y ?? 0))
+            let limit = direct ? 24 : 6
+            let full = commands.count >= limit && commands.suffix(limit).allSatisfy {
+                guard case .input(let move) = $0 else { return false }
+                return move.kind == .mouseMoved && move.button == input.button
+            }
+            if button.isEmpty || distance < (direct ? 1 : 28) || full {
+                commands[commands.count - 1] = .input(input)
+                return
+            }
+        }
+        commands.append(.input(input))
+    }
+
+    mutating func popFirst() -> Command? {
+        commands.isEmpty ? nil : commands.removeFirst()
+    }
+}
+
 /// Pure geometry and overlay-state helpers shared by the docked inspector browser panel
 /// and the centered floating intervention window (aligned 1:1 with HarnessStudio BrowserPiP & BrowserGeometry).
 enum BrowserPiP {

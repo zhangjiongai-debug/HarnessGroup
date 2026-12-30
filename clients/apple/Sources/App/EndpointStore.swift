@@ -469,7 +469,8 @@ final class EndpointStore: ObservableObject {
     private var browserStreamTask: Task<Void, Never>?
     private var activeQuicBrowser: QuicBrowserSession?
     private var pendingPromotedQuicBrowser: QuicBrowserSession?
-    private var browserInputQueue: [(sessionID: String, input: BrowserInputEventDTO)] = []
+    @Published private(set) var browserInputError: String?
+    private var browserInputQueue = BrowserInputQueue()
     private var browserInputDrainTask: Task<Void, Never>?
     private var browserStreamSessionID: String = ""
     private var browserUsedInActiveRun = false
@@ -477,6 +478,13 @@ final class EndpointStore: ObservableObject {
 
     var hasPendingBrowserTakeover: Bool {
         pendingInterrupts.contains { $0.isBrowserTakeover }
+    }
+
+    var browserInputMode: BrowserInputMode {
+        BrowserInputMode.resolve(
+            page: browserState, floating: browserFloating, takeoverPending: hasPendingBrowserTakeover,
+            paymentPending: pendingInterrupts.contains { $0.isBrowserPayment }
+        )
     }
 
     var browserNeedsIntervention: Bool {
@@ -3474,7 +3482,7 @@ extension EndpointStore {
             browserHost = .floating
             if !browserFloating { browserFloating = true }
             browserWindow.showFloating(store: self, animated: animated)
-            browserWindow.syncInput(userControls: browserState?.controller == .user || hasPendingBrowserTakeover)
+            browserWindow.syncInput(mode: browserInputMode)
         } else {
             if browserFloating { browserFloating = false }
             browserWindow.hide()
@@ -3759,7 +3767,8 @@ extension EndpointStore {
         pendingPromotedQuicBrowser = nil
         activeQuicBrowser?.close()
         activeQuicBrowser = nil
-        browserInputQueue.removeAll()
+        browserInputQueue = BrowserInputQueue()
+        if browserInputError != nil { browserInputError = nil }
         browserInputDrainTask?.cancel()
         browserInputDrainTask = nil
         browserStreamSessionID = ""
@@ -3767,90 +3776,74 @@ extension EndpointStore {
     }
 
     func setBrowserController(_ controller: BrowserControllerDTO) {
-        guard let client = activeClient, !selectedSessionID.isEmpty else { return }
-        let sid = selectedSessionID
-        if controller == .user {
-            browserFloatDismissed = false
-        }
-        let quic = activeQuicBrowser
-        Task {
-            if let quic {
-                do {
-                    try await quic.sendController(controller)
-                    if controller == .user {
-                        browserWindow.syncInput(userControls: true)
-                    }
-                    return
-                } catch {
-                    // Fall through to Control Plane RPC if QUIC stream dropped.
-                }
-            }
-            do {
-                let updated = try await client.setBrowserController(sessionID: sid, controller: controller)
-                guard client === activeClient, sid == selectedSessionID else { return }
-                applyBrowserState(updated, activateIfActive: updated.active)
-                if controller == .user {
-                    browserWindow.syncInput(userControls: true)
-                }
-            } catch {
-                if client === activeClient && sid == selectedSessionID {
-                    connectionError = error.localizedDescription
-                }
-            }
-        }
+        guard activeClient != nil, !selectedSessionID.isEmpty else { return }
+        if controller == .user { browserFloatDismissed = false }
+        browserInputQueue.setController(controller)
+        drainBrowserInput()
     }
 
     func sendBrowserInput(_ input: BrowserInputEventDTO) {
         guard activeClient != nil, !selectedSessionID.isEmpty else { return }
+        browserInputQueue.enqueue(input, mode: browserInputMode, direct: activeQuicBrowser != nil)
+        drainBrowserInput()
+    }
+
+    private func drainBrowserInput() {
+        guard browserInputDrainTask == nil, let client = activeClient else { return }
         let sid = selectedSessionID
-        // Coalesce consecutive hover mouseMoved events; for active drags (non-empty button):
-        // - Over P2P QUIC direct (`activeQuicBrowser != nil`), preserve real 60Hz drag samples
-        //   faithfully (only coalescing sub-pixel <1px duplicates or extreme >24 queue buildup).
-        // - Over high-RTT unary HTTP Control relay fallback, coalesce intermediate moves (~28px, up to 6).
-        let usingDirectQuic = (activeQuicBrowser != nil)
-        if input.kind == .mouseMoved,
-           let last = browserInputQueue.last,
-           last.sessionID == sid,
-           last.input.kind == .mouseMoved,
-           last.input.button == input.button {
-            if (input.button ?? "").isEmpty {
-                browserInputQueue[browserInputQueue.count - 1] = (sid, input)
-            } else {
-                let dist = hypot((input.x ?? 0) - (last.input.x ?? 0), (input.y ?? 0) - (last.input.y ?? 0))
-                var trailingDragMoves = 0
-                for entry in browserInputQueue.reversed() {
-                    if entry.sessionID == sid && entry.input.kind == .mouseMoved && entry.input.button == input.button {
-                        trailingDragMoves += 1
-                    } else {
-                        break
-                    }
-                }
-                let minDist: Double = usingDirectQuic ? 1.0 : 28.0
-                let maxQueuedMoves: Int = usingDirectQuic ? 24 : 6
-                if dist < minDist || trailingDragMoves >= maxQueuedMoves {
-                    browserInputQueue[browserInputQueue.count - 1] = (sid, input)
-                } else {
-                    browserInputQueue.append((sid, input))
-                }
-            }
-        } else {
-            browserInputQueue.append((sid, input))
-        }
-        guard browserInputDrainTask == nil else { return }
         browserInputDrainTask = Task { @MainActor [weak self] in
-            defer { self?.browserInputDrainTask = nil }
-            while let self, !Task.isCancelled, !self.browserInputQueue.isEmpty {
-                let item = self.browserInputQueue.removeFirst()
-                guard let client = self.activeClient else {
-                    self.browserInputQueue.removeAll()
-                    break
-                }
-                if let quic = self.activeQuicBrowser {
-                    if (try? await quic.sendInput(item.input)) != nil {
-                        continue
+            // A cancelled stream must not clear the drain task for a newer session.
+            defer { if !Task.isCancelled { self?.browserInputDrainTask = nil } }
+            var direct = self?.activeQuicBrowser
+            while let self, !Task.isCancelled, self.activeClient === client, self.selectedSessionID == sid,
+                  let command = self.browserInputQueue.popFirst() {
+                if let quic = direct {
+                    do {
+                        switch command {
+                        case .controller(let controller): try await quic.sendController(controller)
+                        case .input(let input): try await quic.sendInput(input)
+                        }
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                        direct = nil
+                        ClientDiag.log("browser_input_fallback", fields: ["session_id": sid])
                     }
                 }
-                try? await client.sendBrowserInput(sessionID: item.sessionID, input: item.input)
+                if direct == nil {
+                    guard !Task.isCancelled, self.activeClient === client, self.selectedSessionID == sid else { return }
+                    do {
+                        switch command {
+                        case .controller(let controller):
+                            let state = try await client.setBrowserController(sessionID: sid, controller: controller)
+                            guard !Task.isCancelled, self.activeClient === client, self.selectedSessionID == sid else { return }
+                            self.applyBrowserState(state, activateIfActive: state.active)
+                        case .input(let input):
+                            try await client.sendBrowserInput(sessionID: sid, input: input)
+                        }
+                    } catch {
+                        guard !Task.isCancelled, self.activeClient === client, self.selectedSessionID == sid else { return }
+                        self.browserInputQueue = BrowserInputQueue()
+                        self.browserInputError = "浏览器操作发送失败，请检查连接后重试。"
+                        ClientDiag.log("browser_input_failed", fields: [
+                            "session_id": sid, "error_code": (error as NSError).code,
+                        ])
+                        return
+                    }
+                }
+                guard !Task.isCancelled else { return }
+                // Never log coordinates, page contents or key/text payloads.
+                let action: String
+                switch command {
+                case .controller(let controller): action = controller.rawValue
+                case .input(let input) where input.kind == .mousePressed || input.kind == .mouseReleased:
+                    action = input.kind.rawValue
+                default: continue
+                }
+                if self.browserInputError != nil { self.browserInputError = nil }
+                ClientDiag.log("browser_input_sent", fields: [
+                    "session_id": sid, "action": action, "transport": direct == nil ? "relay" : "quic",
+                    "frame_seq": self.browserFrames.frames,
+                ])
             }
         }
     }

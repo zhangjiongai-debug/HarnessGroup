@@ -306,6 +306,7 @@ struct ClientKitTestRunner {
         assert(reviewed.goalReviews == ["met"])
         try testF01ToF05ModelsAndVision()
         try testX03X04BrowserAndToolFeatures()
+        testBrowserTakeoverInput()
         try testX01X02AcpModelsRoundtrip()
         try testBatch2UsageReconciliationAndDTOs()
         try testRelayStreamAndQuicDefaultDisabled()
@@ -1332,6 +1333,68 @@ extension ClientKitTestRunner {
         assert(cpEv.checkpointCreated?.id == "cp_ev1")
         assert(cpEv.checkpointCreated?.kind == .tool)
         print("F01-F05 ClientKit DTO & vision tests passed!")
+    }
+
+    static func testBrowserTakeoverInput() {
+        var page = BrowserPageStateDTO()
+        func mode(floating: Bool = true, pending: Bool = false, payment: Bool = false) -> BrowserInputMode {
+            BrowserInputMode.resolve(page: page, floating: floating, takeoverPending: pending, paymentPending: payment)
+        }
+        assert(mode(pending: true) == .preview)
+        page.active = true
+        assert(mode() == .preview)
+        assert(mode(pending: true) == .takeOverOnPress)
+        page.loginPage = true
+        assert(mode() == .takeOverOnPress)
+        assert(mode(floating: false) == .preview)
+        assert(mode(payment: true) == .preview)
+        page.paymentPromptPending = true
+        assert(mode() == .preview)
+        page.paymentPromptPending = false
+
+        let down = BrowserInputEventDTO(kind: .mousePressed, x: 100, y: 50, button: "left")
+        let move = BrowserInputEventDTO(kind: .mouseMoved, x: 140, y: 50, button: "left")
+        let end = BrowserInputEventDTO(kind: .mouseMoved, x: 140.5, y: 50, button: "left")
+        let up = BrowserInputEventDTO(kind: .mouseReleased, x: 140.5, y: 50, button: "left")
+        for direct in [true, false] {
+            var queue = BrowserInputQueue()
+            queue.enqueue(down, mode: .preview, direct: direct)
+            queue.enqueue(move, mode: mode(), direct: direct)
+            queue.enqueue(up, mode: mode(), direct: direct)
+            queue.enqueue(.init(kind: .mouseMoved, button: ""), mode: mode(), direct: direct)
+            queue.enqueue(.init(kind: .mouseWheel), mode: mode(), direct: direct)
+            queue.enqueue(.init(kind: .insertText, text: "test"), mode: mode(), direct: direct)
+            assert(queue.popFirst() == nil)
+
+            // Press before the worker announces user control. Release before its reply arrives.
+            for input in [down, move, end, up] {
+                queue.enqueue(input, mode: mode(), direct: direct)
+            }
+            queue.setController(.ai)
+            assert(queue.popFirst() == .controller(.user))
+            assert(queue.popFirst() == .input(down))
+            assert(queue.popFirst() == .input(end))
+            assert(queue.popFirst() == .input(up))
+            assert(queue.popFirst() == .controller(.ai))
+            assert(queue.popFirst() == nil)
+        }
+        page.controller = .user
+        assert(mode(floating: false) == .user)
+        var queue = BrowserInputQueue()
+        queue.enqueue(down, mode: mode(), direct: true)
+        queue.enqueue(up, mode: mode(), direct: true)
+        assert(queue.popFirst() == .input(down))
+        assert(queue.popFirst() == .input(up))
+        assert(queue.popFirst() == nil)
+
+        queue.enqueue(down, mode: .takeOverOnPress, direct: true)
+        assert(queue.popFirst() == .controller(.user))
+        assert(queue.popFirst() == .input(down))
+        queue.enqueue(move, mode: .user, direct: true)
+        queue.enqueue(up, mode: .user, direct: true)
+        assert(queue.popFirst() == .input(move))
+        assert(queue.popFirst() == .input(up))
+        assert(queue.popFirst() == nil)
     }
 
     static func testX03X04BrowserAndToolFeatures() throws {
