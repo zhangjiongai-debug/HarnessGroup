@@ -3607,6 +3607,7 @@ extension EndpointStore {
             "session_id": sessionID,
             "worker_id": quicSession.workerId,
             "nat_punched": quicSession.isNatPunched,
+            "delta_enabled": quicSession.deltaEnabled,
             "candidate_count": prepared.info.addrs.count,
             "duration_ms": elapsedMs,
         ])
@@ -3665,7 +3666,14 @@ extension EndpointStore {
                             if let jpeg = ev.jpegFrame, !jpeg.isEmpty {
                                 let w = ev.frameWidth > 0 ? ev.frameWidth : (browserState?.viewportWidth ?? 1280)
                                 let h = ev.frameHeight > 0 ? ev.frameHeight : (browserState?.viewportHeight ?? 860)
-                                browserFrames.update(jpegData: jpeg, width: w, height: h, seq: ev.frameSeq)
+                                browserFrames.update(
+                                    jpegData: jpeg,
+                                    width: w,
+                                    height: h,
+                                    seq: ev.frameSeq,
+                                    timestampUnixMs: ev.timestampUnixMs,
+                                    patch: ev.framePatch
+                                )
                             }
                         }
                     } catch {
@@ -3696,7 +3704,14 @@ extension EndpointStore {
                             if let jpeg = ev.jpegFrame, !jpeg.isEmpty {
                                 let w = ev.frameWidth > 0 ? ev.frameWidth : (self.browserState?.viewportWidth ?? 1280)
                                 let h = ev.frameHeight > 0 ? ev.frameHeight : (self.browserState?.viewportHeight ?? 860)
-                                self.browserFrames.update(jpegData: jpeg, width: w, height: h, seq: ev.frameSeq)
+                                self.browserFrames.update(
+                                    jpegData: jpeg,
+                                    width: w,
+                                    height: h,
+                                    seq: ev.frameSeq,
+                                    timestampUnixMs: ev.timestampUnixMs,
+                                    patch: ev.framePatch
+                                )
                             }
                         }
                         return nil

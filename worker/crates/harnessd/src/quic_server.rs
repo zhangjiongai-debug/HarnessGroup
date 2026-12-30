@@ -28,6 +28,13 @@ const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 const FRAME_JSON_OR_DATA: u8 = 1;
 const FRAME_BROWSER_JPEG_OR_PTY_RESIZE: u8 = 2;
 const FRAME_PTY_EXIT: u8 = 3;
+const FRAME_BROWSER_DELTA_JPEG: u8 = 4;
+
+const DELTA_FLAG_KEYFRAME: u8 = 0x01;
+const STALE_FRAME_MAX_AGE_MS: u64 = 350;
+const STALE_FALLBACK_DELAY: Duration = Duration::from_millis(80);
+const ACTIVE_STREAM_WINDOW: Duration = Duration::from_millis(120);
+const QUIC_STATS_REPORT_INTERVAL: Duration = Duration::from_secs(3);
 
 static CRYPTO_PROVIDER_INIT: OnceLock<()> = OnceLock::new();
 
@@ -179,6 +186,8 @@ struct StreamOpenHeader {
     rows: u16,
     #[serde(default)]
     shell: String,
+    #[serde(default)]
+    supports_delta: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -196,6 +205,8 @@ struct StreamOpenAck {
     shell: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     cwd: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delta_enabled: Option<bool>,
 }
 
 impl StreamOpenAck {
@@ -208,6 +219,7 @@ impl StreamOpenAck {
             offset: None,
             shell: None,
             cwd: None,
+            delta_enabled: None,
         }
     }
 
@@ -220,6 +232,7 @@ impl StreamOpenAck {
             offset: None,
             shell: None,
             cwd: None,
+            delta_enabled: None,
         }
     }
 }
@@ -583,10 +596,11 @@ async fn handle_connection(
                     Ok(pair) => pair,
                     Err(_) => break,
                 };
+                let conn_stream = conn.clone();
                 let ctx_stream = Arc::clone(&ctx);
                 let shut_stream = shutdown.clone();
                 tokio::spawn(async move {
-                    if let Err(e) = handle_stream(send, recv, ctx_stream, shut_stream).await {
+                    if let Err(e) = handle_stream(conn_stream, send, recv, ctx_stream, shut_stream).await {
                         tracing::debug!("QUIC direct stream ended: {e}");
                     }
                 });
@@ -597,6 +611,7 @@ async fn handle_connection(
 }
 
 async fn handle_stream(
+    conn: quinn::Connection,
     mut send: quinn::SendStream,
     mut recv: quinn::RecvStream,
     ctx: Arc<ServerContext>,
@@ -628,7 +643,18 @@ async fn handle_stream(
     }
 
     match header.kind.as_str() {
-        "browser" => handle_browser_stream(send, recv, ctx, header.session_id, shutdown).await,
+        "browser" => {
+            handle_browser_stream(
+                conn,
+                send,
+                recv,
+                ctx,
+                header.session_id,
+                header.supports_delta,
+                shutdown,
+            )
+            .await
+        }
         "artifact" => {
             handle_artifact_stream(send, ctx, header.artifact_id, header.offset).await
         }
@@ -650,11 +676,161 @@ async fn handle_stream(
 
 // MARK: - Scenario 1: Live AI Browser Screencast & Takeover
 
+#[derive(Debug, Default, Clone, Copy)]
+struct QuicPathSnapshot {
+    sent_packets: u64,
+    lost_packets: u64,
+    lost_bytes: u64,
+    congestion_events: u64,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct QuicStatsSample {
+    rtt_ms: u64,
+    cwnd_bytes: u64,
+    current_mtu: u16,
+    interval_sent_packets: u64,
+    interval_lost_packets: u64,
+    interval_lost_bytes: u64,
+    interval_congestion_events: u64,
+    interval_loss_pct: f64,
+    total_sent_packets: u64,
+    total_lost_packets: u64,
+    total_lost_bytes: u64,
+    total_congestion_events: u64,
+    total_loss_pct: f64,
+}
+
+/// Tracks per-interval and cumulative QUIC transport path statistics (RTT, cwnd, loss, retransmits).
+struct QuicStatsTracker {
+    prev: QuicPathSnapshot,
+}
+
+impl QuicStatsTracker {
+    fn new(path: &quinn::PathStats) -> Self {
+        Self::from_parts(
+            path.sent_packets,
+            path.lost_packets,
+            path.lost_bytes,
+            path.congestion_events,
+        )
+    }
+
+    fn from_parts(
+        sent_packets: u64,
+        lost_packets: u64,
+        lost_bytes: u64,
+        congestion_events: u64,
+    ) -> Self {
+        Self {
+            prev: QuicPathSnapshot {
+                sent_packets,
+                lost_packets,
+                lost_bytes,
+                congestion_events,
+            },
+        }
+    }
+
+    fn sample(&mut self, path: &quinn::PathStats) -> QuicStatsSample {
+        self.sample_parts(
+            path.rtt,
+            path.cwnd,
+            path.current_mtu,
+            path.sent_packets,
+            path.lost_packets,
+            path.lost_bytes,
+            path.congestion_events,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn sample_parts(
+        &mut self,
+        rtt: Duration,
+        cwnd_bytes: u64,
+        current_mtu: u16,
+        sent_packets: u64,
+        lost_packets: u64,
+        lost_bytes: u64,
+        congestion_events: u64,
+    ) -> QuicStatsSample {
+        let interval_sent = sent_packets.saturating_sub(self.prev.sent_packets);
+        let interval_lost = lost_packets.saturating_sub(self.prev.lost_packets);
+        let interval_lost_bytes = lost_bytes.saturating_sub(self.prev.lost_bytes);
+        let interval_congestion = congestion_events.saturating_sub(self.prev.congestion_events);
+        self.prev = QuicPathSnapshot {
+            sent_packets,
+            lost_packets,
+            lost_bytes,
+            congestion_events,
+        };
+        let interval_loss_pct = if interval_sent > 0 {
+            ((interval_lost as f64) * 100.0 / (interval_sent as f64)).min(100.0)
+        } else {
+            0.0
+        };
+        let total_loss_pct = if sent_packets > 0 {
+            ((lost_packets as f64) * 100.0 / (sent_packets as f64)).min(100.0)
+        } else {
+            0.0
+        };
+        QuicStatsSample {
+            rtt_ms: rtt.as_millis() as u64,
+            cwnd_bytes,
+            current_mtu,
+            interval_sent_packets: interval_sent,
+            interval_lost_packets: interval_lost,
+            interval_lost_bytes,
+            interval_congestion_events: interval_congestion,
+            interval_loss_pct,
+            total_sent_packets: sent_packets,
+            total_lost_packets: lost_packets,
+            total_lost_bytes: lost_bytes,
+            total_congestion_events: congestion_events,
+            total_loss_pct,
+        }
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+struct BrowserFrameDeliveryStats {
+    full_frames: u64,
+    delta_frames: u64,
+    unchanged_skipped: u64,
+    stale_dropped: u64,
+    coalesced_dropped: u64,
+    bytes_sent: u64,
+    raw_bytes_saved: u64,
+}
+
+impl BrowserFrameDeliveryStats {
+    fn total_events(&self) -> u64 {
+        self.full_frames
+            + self.delta_frames
+            + self.unchanged_skipped
+            + self.stale_dropped
+            + self.coalesced_dropped
+    }
+}
+
+/// Returns `Some(age_ms)` when a frame carrying a real Unix-ms timestamp is older than
+/// `STALE_FRAME_MAX_AGE_MS`. Ignores small synthetic test timestamps (`<= 1_000_000_000_000`).
+fn is_frame_stale(timestamp_unix_ms: i64, now_unix_ms: i64) -> Option<u64> {
+    if timestamp_unix_ms <= 1_000_000_000_000 || now_unix_ms <= timestamp_unix_ms {
+        return None;
+    }
+    let age_ms = (now_unix_ms - timestamp_unix_ms) as u64;
+    (age_ms > STALE_FRAME_MAX_AGE_MS).then_some(age_ms)
+}
+
 async fn handle_browser_stream(
+    conn: quinn::Connection,
     mut send: quinn::SendStream,
     mut recv: quinn::RecvStream,
     ctx: Arc<ServerContext>,
     session_id: String,
+    supports_delta: bool,
     shutdown: CancellationToken,
 ) -> Result<()> {
     let session_id = session_id.trim().to_string();
@@ -665,7 +841,12 @@ async fn handle_browser_stream(
         return Ok(());
     }
 
-    write_json_frame(&mut send, &StreamOpenAck::ok()).await?;
+    let delta_enabled = supports_delta;
+    let mut ack = StreamOpenAck::ok();
+    if delta_enabled {
+        ack.delta_enabled = Some(true);
+    }
+    write_json_frame(&mut send, &ack).await?;
 
     struct ActiveBrowserGuard {
         coord: Arc<BrowserStreamCoordinator>,
@@ -757,24 +938,93 @@ async fn handle_browser_stream(
     // A successful QUIC write only means "buffered". Keep one JPEG in Quinn's send
     // buffer and one replaceable candidate here, independently for each subscriber.
     let released = Arc::new(Notify::new());
-    let mut in_flight = None;
+    let mut in_flight: Option<(u64, i64, usize, tokio::time::Instant)> = None;
     let mut pending: Option<BrowserStreamEvent> = None;
+    let mut stale_fallback: Option<(BrowserStreamEvent, tokio::time::Instant)> = None;
+    let mut last_frame_rx_at: Option<tokio::time::Instant> = None;
     let mut dropped = 0u64;
     let mut last_report: Option<tokio::time::Instant> = None;
+    let delta_encoder = delta_enabled.then(|| {
+        Arc::new(Mutex::new(crate::browser_delta::BrowserDeltaEncoder::new()))
+    });
+    let mut quic_stats_tracker = QuicStatsTracker::new(&conn.stats().path);
+    let mut delivery_stats = BrowserFrameDeliveryStats::default();
+    let mut last_stats_events = 0u64;
+    let mut stats_tick = tokio::time::interval(QUIC_STATS_REPORT_INTERVAL);
+    stats_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    stats_tick.tick().await;
+
     loop {
+        let mut promoted_stale: Option<BrowserStreamEvent> = None;
         let first = tokio::select! {
             _ = shutdown.cancelled() => break,
             _ = &mut read_done => break,
+            _ = stats_tick.tick() => {
+                let total_events = delivery_stats.total_events();
+                if total_events > last_stats_events {
+                    last_stats_events = total_events;
+                    let sample = quic_stats_tracker.sample(&conn.stats().path);
+                    tracing::info!(
+                        session_id = %session_id,
+                        delta_enabled,
+                        rtt_ms = sample.rtt_ms,
+                        cwnd_bytes = sample.cwnd_bytes,
+                        current_mtu = sample.current_mtu,
+                        interval_sent_packets = sample.interval_sent_packets,
+                        interval_lost_packets = sample.interval_lost_packets,
+                        interval_lost_bytes = sample.interval_lost_bytes,
+                        interval_congestion_events = sample.interval_congestion_events,
+                        interval_loss_pct = sample.interval_loss_pct,
+                        total_sent_packets = sample.total_sent_packets,
+                        total_lost_packets = sample.total_lost_packets,
+                        total_lost_bytes = sample.total_lost_bytes,
+                        total_congestion_events = sample.total_congestion_events,
+                        total_loss_pct = sample.total_loss_pct,
+                        full_frames = delivery_stats.full_frames,
+                        delta_frames = delivery_stats.delta_frames,
+                        unchanged_skipped = delivery_stats.unchanged_skipped,
+                        stale_dropped = delivery_stats.stale_dropped,
+                        coalesced_dropped = delivery_stats.coalesced_dropped,
+                        bytes_sent = delivery_stats.bytes_sent,
+                        raw_bytes_saved = delivery_stats.raw_bytes_saved,
+                        "browser_quic_stats"
+                    );
+                }
+                None
+            }
+            _ = async {
+                if let Some((_, deadline)) = stale_fallback {
+                    tokio::time::sleep_until(deadline).await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            }, if stale_fallback.is_some() && in_flight.is_none() => {
+                promoted_stale = stale_fallback.take().map(|(frame, _)| frame);
+                None
+            }
             _ = released.notified(), if in_flight.is_some() => {
                 if let Some((seq, captured_at_ms, size, started)) = in_flight.take() {
                     let elapsed = tokio::time::Instant::now().duration_since(started);
                     if (dropped > 0 || elapsed >= Duration::from_millis(250))
                         && last_report.is_none_or(|at| at.elapsed() >= Duration::from_secs(5))
                     {
+                        let path = conn.stats().path;
+                        let total_loss_pct = if path.sent_packets > 0 {
+                            ((path.lost_packets as f64) * 100.0 / (path.sent_packets as f64)).min(100.0)
+                        } else {
+                            0.0
+                        };
                         tracing::info!(
                             session_id = %session_id, frame_seq = seq, jpeg_bytes = size,
                             captured_at_ms, transport_hold_ms = elapsed.as_millis() as u64,
-                            skipped_frames = dropped, "browser_stream_coalesced"
+                            skipped_frames = dropped,
+                            stale_dropped = delivery_stats.stale_dropped,
+                            rtt_ms = path.rtt.as_millis() as u64,
+                            cwnd_bytes = path.cwnd,
+                            total_lost_packets = path.lost_packets,
+                            total_lost_bytes = path.lost_bytes,
+                            total_loss_pct,
+                            "browser_stream_coalesced"
                         );
                         dropped = 0;
                         last_report = Some(tokio::time::Instant::now());
@@ -801,18 +1051,32 @@ async fn handle_browser_stream(
                 latest_state = Some(state);
                 if !active {
                     pending = None;
+                    stale_fallback = None;
+                    if let Some(enc) = &delta_encoder {
+                        enc.lock().unwrap_or_else(|e| e.into_inner()).reset();
+                    }
                     return;
                 }
             }
-            if event.jpeg_frame.is_empty()
-                || pending
-                    .as_ref()
-                    .is_some_and(|old| old.frame_seq >= event.frame_seq)
+            if event.jpeg_frame.is_empty() {
+                return;
+            }
+            last_frame_rx_at = Some(tokio::time::Instant::now());
+            if pending
+                .as_ref()
+                .is_some_and(|old| old.frame_seq >= event.frame_seq)
             {
                 return;
             }
+            if let Some((stale_ev, _)) = stale_fallback.as_ref() {
+                if event.frame_seq > stale_ev.frame_seq {
+                    stale_fallback = None;
+                    delivery_stats.stale_dropped += 1;
+                }
+            }
             if pending.replace(event).is_some() {
                 dropped += 1;
+                delivery_stats.coalesced_dropped += 1;
             }
         };
         if let Some(event) = first {
@@ -831,22 +1095,162 @@ async fn handle_browser_stream(
             }
         }
         if in_flight.is_none() {
-            if let Some(frame) = pending.take() {
-                in_flight = Some((
-                    frame.frame_seq,
-                    frame.timestamp_unix_ms,
-                    frame.jpeg_frame.len(),
-                    tokio::time::Instant::now(),
-                ));
-                if send_browser_jpeg(&mut send, frame, Arc::clone(&released))
-                    .await
-                    .is_err()
-                {
-                    break;
+            let frame_to_send = if let Some(frame) = pending.take() {
+                let now_ms = crate::updater::now_unix_ms();
+                let stream_is_active = last_frame_rx_at
+                    .is_some_and(|at| at.elapsed() < ACTIVE_STREAM_WINDOW);
+                if is_frame_stale(frame.timestamp_unix_ms, now_ms).is_some() && stream_is_active {
+                    if stale_fallback.replace((frame, tokio::time::Instant::now() + STALE_FALLBACK_DELAY)).is_some() {
+                        delivery_stats.stale_dropped += 1;
+                    }
+                    None
+                } else {
+                    if stale_fallback.take().is_some() {
+                        delivery_stats.stale_dropped += 1;
+                    }
+                    Some(frame)
+                }
+            } else {
+                promoted_stale
+            };
+
+            if let Some(frame) = frame_to_send {
+                if let Some(enc_arc) = &delta_encoder {
+                    let enc_clone = Arc::clone(enc_arc);
+                    let raw_jpeg = frame.jpeg_frame;
+                    let fb_w = frame.frame_width.max(0.0) as u32;
+                    let fb_h = frame.frame_height.max(0.0) as u32;
+                    let encoded = tokio::task::spawn_blocking(move || {
+                        let mut guard = enc_clone.lock().unwrap_or_else(|e| e.into_inner());
+                        guard.encode(raw_jpeg, fb_w, fb_h)
+                    })
+                    .await;
+                    let Ok(encoded) = encoded else {
+                        break;
+                    };
+                    match encoded {
+                        crate::browser_delta::EncodedBrowserFrame::Unchanged => {
+                            delivery_stats.unchanged_skipped += 1;
+                        }
+                        crate::browser_delta::EncodedBrowserFrame::Keyframe {
+                            full_width,
+                            full_height,
+                            jpeg,
+                        } => {
+                            let size = jpeg.len();
+                            delivery_stats.full_frames += 1;
+                            delivery_stats.bytes_sent += size as u64;
+                            in_flight = Some((
+                                frame.frame_seq,
+                                frame.timestamp_unix_ms,
+                                size,
+                                tokio::time::Instant::now(),
+                            ));
+                            if send_browser_delta_frame(
+                                &mut send,
+                                frame.frame_seq,
+                                frame.timestamp_unix_ms,
+                                full_width,
+                                full_height,
+                                0,
+                                0,
+                                full_width,
+                                full_height,
+                                DELTA_FLAG_KEYFRAME,
+                                jpeg,
+                                Arc::clone(&released),
+                            )
+                            .await
+                            .is_err()
+                            {
+                                break;
+                            }
+                        }
+                        crate::browser_delta::EncodedBrowserFrame::Patch {
+                            full_width,
+                            full_height,
+                            x,
+                            y,
+                            w,
+                            h,
+                            jpeg,
+                            raw_full_bytes,
+                        } => {
+                            let size = jpeg.len();
+                            delivery_stats.delta_frames += 1;
+                            delivery_stats.bytes_sent += size as u64;
+                            delivery_stats.raw_bytes_saved +=
+                                raw_full_bytes.saturating_sub(size) as u64;
+                            in_flight = Some((
+                                frame.frame_seq,
+                                frame.timestamp_unix_ms,
+                                size,
+                                tokio::time::Instant::now(),
+                            ));
+                            if send_browser_delta_frame(
+                                &mut send,
+                                frame.frame_seq,
+                                frame.timestamp_unix_ms,
+                                full_width,
+                                full_height,
+                                x,
+                                y,
+                                w,
+                                h,
+                                0,
+                                jpeg,
+                                Arc::clone(&released),
+                            )
+                            .await
+                            .is_err()
+                            {
+                                break;
+                            }
+                        }
+                    }
+                } else {
+                    let size = frame.jpeg_frame.len();
+                    delivery_stats.full_frames += 1;
+                    delivery_stats.bytes_sent += size as u64;
+                    in_flight = Some((
+                        frame.frame_seq,
+                        frame.timestamp_unix_ms,
+                        size,
+                        tokio::time::Instant::now(),
+                    ));
+                    if send_browser_jpeg(&mut send, frame, Arc::clone(&released))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
                 }
             }
         }
     }
+
+    let final_sample = quic_stats_tracker.sample(&conn.stats().path);
+    tracing::info!(
+        session_id = %session_id,
+        delta_enabled,
+        rtt_ms = final_sample.rtt_ms,
+        cwnd_bytes = final_sample.cwnd_bytes,
+        current_mtu = final_sample.current_mtu,
+        total_sent_packets = final_sample.total_sent_packets,
+        total_lost_packets = final_sample.total_lost_packets,
+        total_lost_bytes = final_sample.total_lost_bytes,
+        total_congestion_events = final_sample.total_congestion_events,
+        total_loss_pct = final_sample.total_loss_pct,
+        full_frames = delivery_stats.full_frames,
+        delta_frames = delivery_stats.delta_frames,
+        unchanged_skipped = delivery_stats.unchanged_skipped,
+        stale_dropped = delivery_stats.stale_dropped,
+        coalesced_dropped = delivery_stats.coalesced_dropped,
+        bytes_sent = delivery_stats.bytes_sent,
+        raw_bytes_saved = delivery_stats.raw_bytes_saved,
+        "browser_quic_stats_final"
+    );
+
     read_done.abort();
     if !active_guard.released.swap(true, Ordering::SeqCst) {
         ctx.browser_stream_coord.quic_leave(&session_id).await;
@@ -896,6 +1300,44 @@ async fn send_browser_jpeg(
     send.write_all(&header).await?;
     send.write_chunk(bytes::Bytes::from_owner(InFlightJpeg {
         data: frame.jpeg_frame,
+        released,
+    }))
+    .await?;
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn send_browser_delta_frame(
+    send: &mut quinn::SendStream,
+    frame_seq: u64,
+    timestamp_unix_ms: i64,
+    full_width: u32,
+    full_height: u32,
+    rect_x: u32,
+    rect_y: u32,
+    rect_w: u32,
+    rect_h: u32,
+    flags: u8,
+    jpeg: Vec<u8>,
+    released: Arc<Notify>,
+) -> Result<()> {
+    let len = u32::try_from(41 + jpeg.len()).context("browser delta frame too large")?;
+    let ts_u64 = u64::try_from(timestamp_unix_ms).unwrap_or(0);
+    let mut header = [0u8; 46];
+    header[0] = FRAME_BROWSER_DELTA_JPEG;
+    header[1..5].copy_from_slice(&len.to_be_bytes());
+    header[5..13].copy_from_slice(&frame_seq.to_be_bytes());
+    header[13..21].copy_from_slice(&ts_u64.to_be_bytes());
+    header[21..25].copy_from_slice(&full_width.to_be_bytes());
+    header[25..29].copy_from_slice(&full_height.to_be_bytes());
+    header[29..33].copy_from_slice(&rect_x.to_be_bytes());
+    header[33..37].copy_from_slice(&rect_y.to_be_bytes());
+    header[37..41].copy_from_slice(&rect_w.to_be_bytes());
+    header[41..45].copy_from_slice(&rect_h.to_be_bytes());
+    header[45] = flags;
+    send.write_all(&header).await?;
+    send.write_chunk(bytes::Bytes::from_owner(InFlightJpeg {
+        data: jpeg,
         released,
     }))
     .await?;
@@ -1864,5 +2306,38 @@ mod tests {
             let guard = coord.sessions.lock().unwrap();
             assert!(!guard.contains_key("s1"));
         }
+    }
+
+    #[test]
+    fn quic_stats_tracker_computes_interval_and_total_loss_rates() {
+        let mut tracker = QuicStatsTracker::from_parts(100, 2, 2400, 1);
+        let s1 = tracker.sample_parts(Duration::from_millis(42), 65_536, 1200, 200, 7, 8400, 3);
+        assert_eq!(s1.rtt_ms, 42);
+        assert_eq!(s1.cwnd_bytes, 65_536);
+        assert_eq!(s1.current_mtu, 1200);
+        assert_eq!(s1.interval_sent_packets, 100);
+        assert_eq!(s1.interval_lost_packets, 5);
+        assert_eq!(s1.interval_lost_bytes, 6000);
+        assert_eq!(s1.interval_congestion_events, 2);
+        assert!((s1.interval_loss_pct - 5.0).abs() < 0.001);
+        assert!((s1.total_loss_pct - 3.5).abs() < 0.001);
+
+        let s2 = tracker.sample_parts(Duration::from_millis(30), 131_072, 1200, 200, 7, 8400, 3);
+        assert_eq!(s2.interval_sent_packets, 0);
+        assert_eq!(s2.interval_loss_pct, 0.0);
+        assert!((s2.total_loss_pct - 3.5).abs() < 0.001);
+    }
+
+    #[test]
+    fn stale_frame_detection_respects_threshold_and_synthetic_timestamps() {
+        let now = 1_767_000_005_000i64;
+        assert_eq!(is_frame_stale(1000, now), None);
+        assert_eq!(is_frame_stale(now - 200, now), None);
+        assert_eq!(is_frame_stale(now - (STALE_FRAME_MAX_AGE_MS as i64), now), None);
+        assert_eq!(
+            is_frame_stale(now - (STALE_FRAME_MAX_AGE_MS as i64) - 50, now),
+            Some(STALE_FRAME_MAX_AGE_MS + 50)
+        );
+        assert_eq!(is_frame_stale(now + 100, now), None);
     }
 }

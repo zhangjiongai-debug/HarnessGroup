@@ -25,6 +25,7 @@ harness-engine = { path = "../harness-engine" }
 harness-llm = { path = "../harness-llm" }
 harness-proto.workspace = true
 harness-sandbox = { path = "../harness-sandbox" }
+image.workspace = true
 libc.workspace = true
 prost.workspace = true
 quinn.workspace = true

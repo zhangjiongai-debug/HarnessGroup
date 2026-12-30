@@ -2,43 +2,65 @@ import AppKit
 import ImageIO
 import SwiftUI
 
-/// Eagerly decompresses JPEG payloads into ready-to-render bitmaps off the main thread
-/// and coalesces superseded frames so main-thread drawing never blocks mouseDragged input.
+/// Eagerly decompresses JPEG keyframes and composites incremental dirty-rect patches off the main thread.
+/// Supersedes older queued frames on keyframe arrival and coalesces pending patches into a single publish
+/// so main-thread rendering never blocks mouseDragged input.
 private final class BrowserFrameDecoder: @unchecked Sendable {
+    private struct PendingFrame {
+        let data: Data
+        let width: Double
+        let height: Double
+        let seq: UInt64
+        let timestampUnixMs: Int64
+        let patch: BrowserFramePatchDTO?
+        let generation: UInt64
+
+        var isFullFrame: Bool {
+            patch == nil || patch?.isKeyframe == true
+        }
+    }
+
     private let queue = DispatchQueue(label: "com.harnessgroup.browser.jpegdecode", qos: .userInteractive)
     private let lock = NSLock()
-    private var pending: (data: Data, width: Double, height: Double, seq: UInt64, generation: UInt64)?
+    private var pendingQueue: [PendingFrame] = []
     private var decoding = false
     private var generation: UInt64 = 0
-
-    private static let decodeOptions: CFDictionary = [
-        kCGImageSourceShouldCacheImmediately: true,
-        kCGImageSourceShouldAllowFloat: false,
-    ] as CFDictionary
-
-    private static func decodeBitmap(_ data: Data) -> NSImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let cgImage = CGImageSourceCreateImageAtIndex(source, 0, decodeOptions)
-        else {
-            return NSImage(data: data)
-        }
-        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
-    }
+    private var highestQueuedSeq: UInt64 = 0
+    private var needsCompositorReset = false
+    private var compositor = BrowserFrameCompositor()
 
     func enqueue(
         jpegData: Data,
         width: Double,
         height: Double,
         seq: UInt64,
+        timestampUnixMs: Int64,
+        patch: BrowserFramePatchDTO?,
         onDecoded: @escaping @Sendable (NSImage?, Double, Double, UInt64, UInt64) -> Void
     ) {
         lock.lock()
         let gen = generation
-        if let existing = pending, existing.generation == gen, existing.seq > seq {
+        if seq > 0, highestQueuedSeq > 0, seq < highestQueuedSeq {
             lock.unlock()
             return
         }
-        pending = (jpegData, width, height, seq, gen)
+        let item = PendingFrame(
+            data: jpegData,
+            width: width,
+            height: height,
+            seq: seq,
+            timestampUnixMs: timestampUnixMs,
+            patch: patch,
+            generation: gen
+        )
+        if item.isFullFrame {
+            // A newer full keyframe supersedes all older queued keyframes and delta patches.
+            pendingQueue.removeAll(keepingCapacity: true)
+        }
+        pendingQueue.append(item)
+        if seq > highestQueuedSeq {
+            highestQueuedSeq = seq
+        }
         let shouldStart = !decoding
         if shouldStart { decoding = true }
         lock.unlock()
@@ -51,7 +73,9 @@ private final class BrowserFrameDecoder: @unchecked Sendable {
         lock.lock()
         generation &+= 1
         let gen = generation
-        pending = nil
+        pendingQueue.removeAll(keepingCapacity: false)
+        highestQueuedSeq = 0
+        needsCompositorReset = true
         lock.unlock()
         return gen
     }
@@ -60,17 +84,41 @@ private final class BrowserFrameDecoder: @unchecked Sendable {
         queue.async { [weak self] in
             while let self {
                 self.lock.lock()
-                guard let next = self.pending else {
+                let shouldReset = self.needsCompositorReset
+                self.needsCompositorReset = false
+                if self.pendingQueue.isEmpty {
                     self.decoding = false
                     self.lock.unlock()
+                    if shouldReset {
+                        self.compositor.reset()
+                    }
                     return
                 }
-                self.pending = nil
+                let batch = self.pendingQueue
+                self.pendingQueue.removeAll(keepingCapacity: true)
                 let currentGen = self.generation
                 self.lock.unlock()
-                if next.generation != currentGen { continue }
-                let decoded = Self.decodeBitmap(next.data)
-                onDecoded(decoded, next.width, next.height, next.seq, next.generation)
+
+                if shouldReset {
+                    self.compositor.reset()
+                }
+
+                // Skip any full frame that is superseded by a later full frame in the same batch.
+                let lastFullIndex = batch.lastIndex(where: { $0.generation == currentGen && $0.isFullFrame })
+                let startIndex = lastFullIndex ?? 0
+                var latestApplied: PendingFrame?
+                for idx in startIndex..<batch.count {
+                    let item = batch[idx]
+                    if item.generation != currentGen { continue }
+                    if self.compositor.apply(jpegData: item.data, patch: item.patch) {
+                        latestApplied = item
+                    }
+                }
+                guard let applied = latestApplied, let cgImage = self.compositor.makeCGImage() else {
+                    continue
+                }
+                let nsImage = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+                onDecoded(nsImage, applied.width, applied.height, applied.seq, applied.generation)
             }
         }
     }
@@ -86,11 +134,25 @@ final class RemoteBrowserFrameModel: ObservableObject {
     private let decoder = BrowserFrameDecoder()
     private var generation: UInt64 = 0
 
-    func update(jpegData: Data, width: Double, height: Double, seq: UInt64) {
-        decoder.enqueue(jpegData: jpegData, width: width, height: height, seq: seq) { [weak self] decoded, w, h, frameSeq, gen in
+    func update(
+        jpegData: Data,
+        width: Double,
+        height: Double,
+        seq: UInt64,
+        timestampUnixMs: Int64 = 0,
+        patch: BrowserFramePatchDTO? = nil
+    ) {
+        decoder.enqueue(
+            jpegData: jpegData,
+            width: width,
+            height: height,
+            seq: seq,
+            timestampUnixMs: timestampUnixMs,
+            patch: patch
+        ) { [weak self] decoded, w, h, frameSeq, gen in
             Task { @MainActor [weak self] in
                 guard let self, self.generation == gen else { return }
-                if frameSeq < self.frames { return }
+                if frameSeq > 0 && frameSeq < self.frames { return }
                 guard let decoded else { return }
                 self.image = decoded
                 if w > 0 && h > 0 {

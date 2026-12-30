@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 
 @main
 struct ClientKitTestRunner {
@@ -311,6 +313,7 @@ struct ClientKitTestRunner {
         try testBatch2UsageReconciliationAndDTOs()
         try testRelayStreamAndQuicDefaultDisabled()
         try testNatPunchStunCodecAndDTO()
+        try testBrowserDeltaCodecCompositorAndStats()
         try testDiagnosticsExportAndBundle()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
@@ -2164,5 +2167,105 @@ extension ClientKitTestRunner {
         let clampedNeg = BrowserGeometry.clampedPagePoint(CGPoint(x: -30, y: -10), page: page, in: bounds)
         precondition(clampedNeg == CGPoint(x: 0, y: 0), "Expected clamped origin (0, 0), got \(String(describing: clampedNeg))")
         print("NAT punch STUN codec & DTO tests passed!")
+    }
+
+    static func testBrowserDeltaCodecCompositorAndStats() throws {
+        func makeSolidJPEG(width: Int, height: Int, r: UInt8, g: UInt8, b: UInt8) -> Data {
+            var rgba = [UInt8](repeating: 0, count: width * height * 4)
+            for i in stride(from: 0, to: rgba.count, by: 4) {
+                rgba[i] = r
+                rgba[i + 1] = g
+                rgba[i + 2] = b
+                rgba[i + 3] = 255
+            }
+            let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+            let ctx = CGContext(
+                data: &rgba,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: cs,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )!
+            let img = ctx.makeImage()!
+            let out = NSMutableData()
+            let dest = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil)!
+            CGImageDestinationAddImage(dest, img, [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
+            precondition(CGImageDestinationFinalize(dest))
+            return out as Data
+        }
+
+        func readPixel(_ img: CGImage, x: Int, yTopLeft: Int) -> (UInt8, UInt8, UInt8) {
+            let w = img.width
+            let h = img.height
+            var rgba = [UInt8](repeating: 0, count: w * h * 4)
+            let cs = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+            let ctx = CGContext(
+                data: &rgba,
+                width: w,
+                height: h,
+                bitsPerComponent: 8,
+                bytesPerRow: w * 4,
+                space: cs,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )!
+            ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+            // CGBitmapContext row 0 is top-left in memory.
+            let offset = (yTopLeft * w + x) * 4
+            return (rgba[offset], rgba[offset + 1], rgba[offset + 2])
+        }
+
+        // 1. Wire codec round-trip (keyframe & patch) + malformed payload rejection.
+        let redKey = makeSolidJPEG(width: 64, height: 64, r: 220, g: 30, b: 30)
+        let keyPatch = BrowserFramePatchDTO(fullWidth: 64, fullHeight: 64, x: 0, y: 0, width: 64, height: 64, isKeyframe: true)
+        let keyWire = BrowserDeltaFrameCodec.encode(seq: 10, timestampUnixMs: 1_767_000_000_100, patch: keyPatch, jpeg: redKey)
+        let decodedKey = BrowserDeltaFrameCodec.decode(keyWire, sessionID: "s-delta")
+        precondition(decodedKey?.frameSeq == 10)
+        precondition(decodedKey?.timestampUnixMs == 1_767_000_000_100)
+        precondition(decodedKey?.framePatch == keyPatch)
+        precondition(decodedKey?.jpegFrame == redKey)
+
+        let bluePatchJpeg = makeSolidJPEG(width: 16, height: 16, r: 25, g: 60, b: 230)
+        let dirtyPatch = BrowserFramePatchDTO(fullWidth: 64, fullHeight: 64, x: 16, y: 8, width: 16, height: 16, isKeyframe: false)
+        let deltaWire = BrowserDeltaFrameCodec.encode(seq: 11, timestampUnixMs: 1_767_000_000_150, patch: dirtyPatch, jpeg: bluePatchJpeg)
+        let decodedDelta = BrowserDeltaFrameCodec.decode(deltaWire, sessionID: "s-delta")
+        precondition(decodedDelta?.frameSeq == 11 && decodedDelta?.framePatch == dirtyPatch)
+        precondition(BrowserDeltaFrameCodec.decode(Data(repeating: 0, count: 40), sessionID: "s") == nil)
+        let oobPatch = BrowserFramePatchDTO(fullWidth: 64, fullHeight: 64, x: 60, y: 0, width: 16, height: 16, isKeyframe: false)
+        let oobWire = BrowserDeltaFrameCodec.encode(seq: 12, timestampUnixMs: 0, patch: oobPatch, jpeg: bluePatchJpeg)
+        precondition(BrowserDeltaFrameCodec.decode(oobWire, sessionID: "s") == nil)
+
+        // 2. Compositor applies keyframe then flips top-left patch y into CoreGraphics coordinates.
+        var compositor = BrowserFrameCompositor()
+        precondition(!compositor.apply(jpegData: bluePatchJpeg, patch: dirtyPatch), "delta before keyframe must fail")
+        precondition(compositor.apply(jpegData: redKey, patch: keyPatch))
+        precondition(compositor.apply(jpegData: bluePatchJpeg, patch: dirtyPatch))
+        let composited = compositor.makeCGImage()!
+        let bgPixel = readPixel(composited, x: 4, yTopLeft: 4)
+        let patchPixel = readPixel(composited, x: 24, yTopLeft: 16)
+        precondition(bgPixel.0 > 180 && bgPixel.2 < 80, "Expected red background, got \(bgPixel)")
+        precondition(patchPixel.2 > 180 && patchPixel.0 < 80, "Expected blue patch at top-left (24,16), got \(patchPixel)")
+        compositor.reset()
+        precondition(compositor.makeCGImage() == nil)
+
+        // 3. Stale detection & frame stats tracking.
+        precondition(!BrowserFrameStatsTracker.isStale(timestampUnixMs: 0, nowUnixMs: 1_767_000_000_999))
+        precondition(!BrowserFrameStatsTracker.isStale(timestampUnixMs: 1_767_000_000_000, nowUnixMs: 1_767_000_000_350))
+        precondition(BrowserFrameStatsTracker.isStale(timestampUnixMs: 1_767_000_000_000, nowUnixMs: 1_767_000_000_351))
+        var stats = BrowserFrameStatsTracker()
+        stats.recordFrame(isDelta: false, byteCount: 40_000, timestampUnixMs: 1_767_000_000_000, nowUnixMs: 1_767_000_000_080)
+        stats.recordFrame(isDelta: true, byteCount: 4_000, timestampUnixMs: 1_767_000_000_100, nowUnixMs: 1_767_000_000_140)
+        stats.recordStaleDropped(2)
+        precondition(!stats.shouldReport(nowUptime: 100.0))
+        precondition(!stats.shouldReport(nowUptime: 104.9))
+        precondition(stats.shouldReport(nowUptime: 105.0))
+        let fields = stats.diagFields(sessionID: "s-delta", workerID: "w-1", deltaEnabled: true)
+        precondition(fields["total_frames"] as? UInt64 == 2)
+        precondition(fields["delta_frame_count"] as? UInt64 == 1)
+        precondition(fields["stale_dropped"] as? UInt64 == 2)
+        precondition(fields["avg_frame_age_ms"] as? Int64 == 60)
+        precondition(fields["max_frame_age_ms"] as? Int64 == 80)
+        print("Browser delta codec, compositor & stats tests passed!")
     }
 }

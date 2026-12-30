@@ -166,6 +166,7 @@ fileprivate struct QuicStreamOpenHeader: Encodable, Sendable {
     var cols: UInt16?
     var rows: UInt16?
     var shell: String?
+    var supports_delta: Bool?
 }
 
 fileprivate struct QuicStreamOpenAck: Decodable, Sendable {
@@ -176,6 +177,7 @@ fileprivate struct QuicStreamOpenAck: Decodable, Sendable {
     let offset: UInt64?
     let shell: String?
     let cwd: String?
+    let delta_enabled: Bool?
 }
 
 // MARK: - Low-level QUIC Bidirectional Stream (Apple Network.framework)
@@ -185,6 +187,7 @@ final class QuicDirectStream: @unchecked Sendable {
     fileprivate static let frameJsonOrData: UInt8 = 1
     fileprivate static let frameBrowserJpegOrPtyResize: UInt8 = 2
     fileprivate static let framePtyExit: UInt8 = 3
+    fileprivate static let frameBrowserDeltaJpeg: UInt8 = 4
 
     private let connection: NWConnection
     private let queue: DispatchQueue
@@ -630,11 +633,13 @@ private func readUInt64BE(_ data: Data, offset: Int) -> UInt64 {
 final class QuicBrowserSession: @unchecked Sendable {
     let workerId: String
     let isNatPunched: Bool
+    let deltaEnabled: Bool
     private let stream: QuicDirectStream
 
-    private init(workerId: String, isNatPunched: Bool, stream: QuicDirectStream) {
+    private init(workerId: String, isNatPunched: Bool, deltaEnabled: Bool, stream: QuicDirectStream) {
         self.workerId = workerId
         self.isNatPunched = isNatPunched
+        self.deltaEnabled = deltaEnabled
         self.stream = stream
     }
 
@@ -647,21 +652,34 @@ final class QuicBrowserSession: @unchecked Sendable {
         let header = QuicStreamOpenHeader(
             token: info.token ?? "",
             kind: "browser",
-            session_id: sessionID
+            session_id: sessionID,
+            supports_delta: true
         )
-        let (stream, _, connectedHost) = try await QuicDirectStream.open(info: info, header: header, localPort: localPort)
+        let (stream, ack, connectedHost) = try await QuicDirectStream.open(info: info, header: header, localPort: localPort)
         return QuicBrowserSession(
             workerId: info.workerId,
             isNatPunched: natPunched && !StunCodec.isPrivateOrLoopbackHost(connectedHost),
+            deltaEnabled: ack.delta_enabled ?? false,
             stream: stream
         )
     }
 
     func events(sessionID: String) -> AsyncThrowingStream<BrowserStreamEventDTO, Error> {
         let stream = self.stream
+        let workerId = self.workerId
+        let deltaEnabled = self.deltaEnabled
         return AsyncThrowingStream { continuation in
             let task = Task {
                 let decoder = JSONDecoder()
+                var stats = BrowserFrameStatsTracker()
+                defer {
+                    if stats.totalFrames > 0 || stats.staleDropped > 0 {
+                        ClientDiag.log(
+                            "browser_quic_client_stats",
+                            fields: stats.diagFields(sessionID: sessionID, workerID: workerId, deltaEnabled: deltaEnabled)
+                        )
+                    }
+                }
                 do {
                     while !Task.isCancelled {
                         let (frameType, payload) = try await stream.readTypedFrame(maxLength: 16 * 1024 * 1024)
@@ -672,11 +690,36 @@ final class QuicBrowserSession: @unchecked Sendable {
                                 ev.state = state
                                 continuation.yield(ev)
                             }
+                        } else if frameType == QuicDirectStream.frameBrowserDeltaJpeg,
+                                  let ev = BrowserDeltaFrameCodec.decode(payload, sessionID: sessionID) {
+                            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                            let isDelta = !(ev.framePatch?.isKeyframe ?? true)
+                            stats.recordFrame(
+                                isDelta: isDelta,
+                                byteCount: ev.jpegFrame?.count ?? 0,
+                                timestampUnixMs: ev.timestampUnixMs,
+                                nowUnixMs: nowMs
+                            )
+                            if stats.shouldReport(nowUptime: ProcessInfo.processInfo.systemUptime) {
+                                ClientDiag.log(
+                                    "browser_quic_client_stats",
+                                    fields: stats.diagFields(sessionID: sessionID, workerID: workerId, deltaEnabled: deltaEnabled)
+                                )
+                            }
+                            continuation.yield(ev)
                         } else if frameType == QuicDirectStream.frameBrowserJpegOrPtyResize, payload.count > 16 {
                             let seq = readUInt64BE(payload, offset: 0)
                             let width = Double(readUInt32BE(payload, offset: 8))
                             let height = Double(readUInt32BE(payload, offset: 12))
                             let jpeg = payload.subdata(in: 16..<payload.count)
+                            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                            stats.recordFrame(isDelta: false, byteCount: jpeg.count, timestampUnixMs: 0, nowUnixMs: nowMs)
+                            if stats.shouldReport(nowUptime: ProcessInfo.processInfo.systemUptime) {
+                                ClientDiag.log(
+                                    "browser_quic_client_stats",
+                                    fields: stats.diagFields(sessionID: sessionID, workerID: workerId, deltaEnabled: deltaEnabled)
+                                )
+                            }
                             var ev = BrowserStreamEventDTO()
                             ev.sessionId = sessionID
                             ev.jpegFrame = jpeg

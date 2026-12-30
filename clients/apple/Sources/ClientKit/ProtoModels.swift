@@ -1574,6 +1574,8 @@ struct BrowserStreamEventDTO: Codable, Equatable, Sendable {
     var frameHeight: Double = 0
     var frameSeq: UInt64 = 0
     var timestampUnixMs: Int64 = 0
+    /// Non-nil for QUIC direct delta-encoded frames (type 4); omitted from Relay JSON Codable.
+    var framePatch: BrowserFramePatchDTO?
 
     enum CodingKeys: String, CodingKey {
         case sessionId, state, jpegFrame, frameWidth, frameHeight, frameSeq, timestampUnixMs
