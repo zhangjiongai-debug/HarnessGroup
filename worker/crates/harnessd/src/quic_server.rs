@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use anyhow::{anyhow, Context, Result};
-use harness_engine::BrowserManager;
+use harness_engine::{BrowserManager, BrowserPointerEvent};
 use harness_proto::harness::v1::{
     BrowserCommand, BrowserCommandKind, BrowserController, BrowserInputEvent, BrowserInputKind,
     BrowserPageState, BrowserStreamEvent,
@@ -225,6 +225,8 @@ struct StreamOpenHeader {
     supports_delta: bool,
     #[serde(default)]
     supports_regions: bool,
+    #[serde(default)]
+    supports_scaled_viewport: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -297,6 +299,16 @@ struct BrowserStateWire {
     viewport_height: f64,
     updated_at_unix_ms: String,
     error_message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pointer_x: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pointer_y: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pointer_kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pointer_actor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pointer_seq: Option<u64>,
 }
 
 impl From<&BrowserPageState> for BrowserStateWire {
@@ -322,7 +334,25 @@ impl From<&BrowserPageState> for BrowserStateWire {
             viewport_height: s.viewport_height,
             updated_at_unix_ms: s.updated_at_unix_ms.to_string(),
             error_message: s.error_message.clone(),
+            pointer_x: None,
+            pointer_y: None,
+            pointer_kind: None,
+            pointer_actor: None,
+            pointer_seq: None,
         }
+    }
+}
+
+impl BrowserStateWire {
+    fn with_pointer(mut self, ptr: Option<&BrowserPointerEvent>) -> Self {
+        if let Some(p) = ptr {
+            self.pointer_x = Some(p.x);
+            self.pointer_y = Some(p.y);
+            self.pointer_kind = Some(p.kind.clone());
+            self.pointer_actor = Some(p.actor.clone());
+            self.pointer_seq = Some(p.seq);
+        }
+        self
     }
 }
 
@@ -695,6 +725,7 @@ async fn handle_stream(
                 header.session_id,
                 header.supports_delta,
                 header.supports_regions,
+                header.supports_scaled_viewport,
                 shutdown,
             )
             .await
@@ -868,6 +899,7 @@ fn is_frame_stale(timestamp_unix_ms: i64, now_unix_ms: i64) -> Option<u64> {
     (age_ms > STALE_FRAME_MAX_AGE_MS).then_some(age_ms)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn handle_browser_stream(
     conn: quinn::Connection,
     mut send: quinn::SendStream,
@@ -876,6 +908,7 @@ async fn handle_browser_stream(
     session_id: String,
     supports_delta: bool,
     supports_regions: bool,
+    supports_scaled_viewport: bool,
     shutdown: CancellationToken,
 ) -> Result<()> {
     let session_id = session_id.trim().to_string();
@@ -920,6 +953,7 @@ async fn handle_browser_stream(
     }
     // Subscribe before Page.startScreencast: a static page may only produce one frame.
     let mut rx = ctx.browser_tx.subscribe();
+    let mut pointer_rx = ctx.browser.subscribe_pointer();
     ctx.browser_stream_coord.quic_enter(&session_id).await;
     let active_guard = ActiveBrowserGuard {
         coord: Arc::clone(&ctx.browser_stream_coord),
@@ -928,8 +962,19 @@ async fn handle_browser_stream(
     };
 
     let initial_state = ctx.browser.page_state(&session_id).await;
-    send_browser_state(&mut send, &initial_state).await?;
+    let mut latest_pointer = ctx.browser.latest_pointer(&session_id).await;
+    send_browser_state(&mut send, &initial_state, latest_pointer.as_ref()).await?;
 
+    // Tracks (encoded_w, encoded_h, css_viewport_w, css_viewport_h) so legacy clients
+    // (!supports_scaled_viewport) that map clicks against encoded JPEG pixel size still
+    // dispatch 1:1 into Chromium's CSS viewport coordinates.
+    let coord_scale = Arc::new(Mutex::new((
+        initial_state.viewport_width,
+        initial_state.viewport_height,
+        initial_state.viewport_width,
+        initial_state.viewport_height,
+    )));
+    let coord_scale_in = Arc::clone(&coord_scale);
     let (drag_tx, mut drag_rx) = watch::channel(Drag::default());
     let browser_in = Arc::clone(&ctx.browser);
     let sid_in = session_id.clone();
@@ -966,7 +1011,20 @@ async fn handle_browser_stream(
                 }
                 "input" => {
                     if let Some(inp) = cmd.input {
-                        let input = inp.into_proto();
+                        let mut input = inp.into_proto();
+                        if !supports_scaled_viewport {
+                            let (enc_w, enc_h, css_w, css_h) =
+                                *coord_scale_in.lock().unwrap_or_else(|e| e.into_inner());
+                            if enc_w > 0.0
+                                && enc_h > 0.0
+                                && css_w > 0.0
+                                && css_h > 0.0
+                                && ((css_w - enc_w).abs() > 1.0 || (css_h - enc_h).abs() > 1.0)
+                            {
+                                input.x *= css_w / enc_w;
+                                input.y *= css_h / enc_h;
+                            }
+                        }
                         if matches!(
                             input.kind(),
                             BrowserInputKind::MousePressed
@@ -1023,6 +1081,8 @@ async fn handle_browser_stream(
     let mut refinements = 0u64;
     let mut needs_detail = false;
     let mut last_change = tokio::time::Instant::now();
+    let mut last_refine_at = None::<tokio::time::Instant>;
+    let mut last_pointer_sent_at = None::<tokio::time::Instant>;
     let mut last_sent = (0u64, 0i64);
     let mut slow_drag_until = None::<tokio::time::Instant>;
     let mut pending: Option<BrowserStreamEvent> = None;
@@ -1042,11 +1102,16 @@ async fn handle_browser_stream(
     loop {
         let mut promoted_stale: Option<BrowserStreamEvent> = None;
         let mut refine_now = false;
+        let mut pointer_dirty = false;
         let allow_detail = needs_detail
             && !drag_rx.borrow().pressed
             && in_flight.is_empty()
             && pending.is_none()
             && stale_fallback.is_none();
+        let refine_deadline = match last_refine_at {
+            Some(at) if at > last_change => at + Duration::from_millis(35),
+            _ => last_change + Duration::from_millis(140),
+        };
         let resume_at = slow_drag_until.unwrap_or(last_change);
 
         let first = tokio::select! {
@@ -1062,8 +1127,23 @@ async fn handle_browser_stream(
                 slow_drag_until = None;
                 None
             }
-            _ = tokio::time::sleep_until(last_change + Duration::from_millis(650)), if allow_detail => {
+            _ = tokio::time::sleep_until(refine_deadline), if allow_detail => {
                 refine_now = true;
+                None
+            }
+            ptr = pointer_rx.recv() => {
+                if let Ok(p) = ptr {
+                    if p.session_id == session_id {
+                        let is_motion = p.kind == "move" || p.kind == "drag";
+                        let due = !is_motion
+                            || last_pointer_sent_at
+                                .is_none_or(|t| t.elapsed() >= Duration::from_millis(35));
+                        latest_pointer = Some(p);
+                        if due {
+                            pointer_dirty = true;
+                        }
+                    }
+                }
                 None
             }
             _ = stats_tick.tick() => {
@@ -1211,8 +1291,41 @@ async fn handle_browser_stream(
                 Err(_) => break,
             }
         }
+        loop {
+            match pointer_rx.try_recv() {
+                Ok(p) if p.session_id == session_id => {
+                    let is_motion = p.kind == "move" || p.kind == "drag";
+                    if !is_motion
+                        || last_pointer_sent_at
+                            .is_none_or(|t| t.elapsed() >= Duration::from_millis(35))
+                    {
+                        pointer_dirty = true;
+                    }
+                    latest_pointer = Some(p);
+                }
+                Ok(_) | Err(broadcast::error::TryRecvError::Lagged(_)) => continue,
+                Err(_) => break,
+            }
+        }
         if let Some(state) = latest_state {
-            if send_browser_state(&mut send, &state).await.is_err() {
+            if state.viewport_width > 0.0 && state.viewport_height > 0.0 {
+                let mut g = coord_scale.lock().unwrap_or_else(|e| e.into_inner());
+                g.2 = state.viewport_width;
+                g.3 = state.viewport_height;
+            }
+            last_pointer_sent_at = Some(tokio::time::Instant::now());
+            if send_browser_state(&mut send, &state, latest_pointer.as_ref())
+                .await
+                .is_err()
+            {
+                break;
+            }
+        } else if pointer_dirty && page.active {
+            last_pointer_sent_at = Some(tokio::time::Instant::now());
+            if send_browser_state(&mut send, &page, latest_pointer.as_ref())
+                .await
+                .is_err()
+            {
                 break;
             }
         }
@@ -1318,7 +1431,7 @@ async fn handle_browser_stream(
                     let result = tokio::task::spawn_blocking(move || {
                         let mut enc = enc.lock().unwrap_or_else(|e| e.into_inner());
                         let encoded = if refine {
-                            enc.next_refinement(limit.clamp(4096, 12_288))
+                            enc.next_refinement(limit.clamp(8192, 24_576))
                                 .unwrap_or(EncodedBrowserFrame::Unchanged)
                         } else {
                             match enc.encode_budgeted(raw, w, h, limit) {
@@ -1378,23 +1491,35 @@ async fn handle_browser_stream(
                             (full_width, full_height, x, y, w, h, 0, jpeg)
                         }
                     };
+                    if fw > 0 && fh > 0 {
+                        let mut g = coord_scale.lock().unwrap_or_else(|e| e.into_inner());
+                        g.0 = f64::from(fw);
+                        g.1 = f64::from(fh);
+                        if page.viewport_width > 0.0 && page.viewport_height > 0.0 {
+                            g.2 = page.viewport_width;
+                            g.3 = page.viewport_height;
+                        }
+                    }
                     if refine {
                         refinements += 1;
+                        last_refine_at = Some(tokio::time::Instant::now());
                     } else {
                         last_change = tokio::time::Instant::now();
+                        last_refine_at = None;
                         last_sent = (seq, ts);
                     }
                     let size = jpeg.len();
                     delivery_stats.bytes_sent += size as u64;
                     in_flight.push_back((seq, ts, size, tokio::time::Instant::now()));
-                    // Preserve a regular reliable fallback if datagrams are lost.
+                    // Brief pacing only on genuinely lossy high-RTT links so reliable Q78 delta
+                    // patches continue updating slider tracks smoothly during normal NAT drags.
                     if dragging
                         && subscription.is_some()
-                        && budget.bytes <= 6144
-                        && path.rtt >= Duration::from_millis(100)
+                        && lossy
+                        && path.rtt >= Duration::from_millis(180)
                     {
                         slow_drag_until =
-                            Some(tokio::time::Instant::now() + Duration::from_millis(180));
+                            Some(tokio::time::Instant::now() + Duration::from_millis(75));
                     }
                     // Refinements share a sequence with their original frame. Omit
                     // timestamps so idle-time upgrades don't distort latency metrics.
@@ -1464,8 +1589,12 @@ async fn handle_browser_stream(
     Ok(())
 }
 
-async fn send_browser_state(send: &mut quinn::SendStream, st: &BrowserPageState) -> Result<()> {
-    let wire = BrowserStateWire::from(st);
+async fn send_browser_state(
+    send: &mut quinn::SendStream,
+    st: &BrowserPageState,
+    ptr: Option<&BrowserPointerEvent>,
+) -> Result<()> {
+    let wire = BrowserStateWire::from(st).with_pointer(ptr);
     let json = serde_json::to_vec(&wire)?;
     write_typed_frame(send, FRAME_JSON_OR_DATA, &json).await
 }

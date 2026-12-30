@@ -9,7 +9,7 @@ mod memory;
 pub mod workspace;
 pub mod workspace_actions;
 
-pub use harness_tools::browser::BrowserManager;
+pub use harness_tools::browser::{BrowserManager, BrowserPointerEvent};
 pub use workspace_actions::execute_workspace_action;
 
 use std::sync::Arc;

@@ -88,7 +88,7 @@ enum BrowserPiP {
         (userControls || handoffPending || loginPage || paymentPrompt) ? .intervention : .compact
     }
 
-    static let defaultFloatSize = CGSize(width: 1120, height: 780)
+    static let defaultFloatSize = CGSize(width: 880, height: 600)
     static let minSize = CGSize(width: 320, height: 220)
     static let maxConfigurable = CGSize(width: 2400, height: 1600)
     static let screenMargin: CGFloat = 24
@@ -316,6 +316,7 @@ struct BrowserFrameCompositor {
                 canvasHeight = targetH
             }
             guard let ctx = context else { return false }
+            ctx.interpolationQuality = (cgImage.width == targetW && cgImage.height == targetH) ? .none : .high
             ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: targetW, height: targetH))
             hasCanvas = true
             return true
@@ -329,6 +330,7 @@ struct BrowserFrameCompositor {
         }
         // Wire patch coordinates use top-left origin; CoreGraphics uses bottom-left origin.
         let cgY = canvasHeight - patch.y - patch.height
+        ctx.interpolationQuality = (cgImage.width == patch.width && cgImage.height == patch.height) ? .none : .high
         ctx.draw(cgImage, in: CGRect(x: patch.x, y: cgY, width: patch.width, height: patch.height))
         return true
     }

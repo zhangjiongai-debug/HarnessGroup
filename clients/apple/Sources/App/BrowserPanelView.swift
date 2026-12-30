@@ -131,6 +131,16 @@ struct BrowserDragPreview {
     let sequence: UInt64
 }
 
+/// Vector cursor / click / wheel overlay reported out-of-band by Worker (immune to JPEG blur).
+struct BrowserPointerOverlay: Equatable {
+    let x: Double
+    let y: Double
+    let kind: String
+    let actor: String
+    let seq: UInt64
+    let receivedUptime: TimeInterval
+}
+
 /// Publishes live screencast frames received over Control Plane -> Worker without re-rendering the entire app.
 @MainActor
 final class RemoteBrowserFrameModel: ObservableObject {
@@ -138,9 +148,11 @@ final class RemoteBrowserFrameModel: ObservableObject {
     @Published var size = CGSize(width: 1280, height: 860)
     @Published var frames: UInt64 = 0
     @Published private(set) var preview: BrowserDragPreview?
+    @Published private(set) var remotePointer: BrowserPointerOverlay?
     @Published private(set) var synchronizing = false
     private var scene: UInt64 = 0
     private var feedbackCheck: Task<Void, Never>?
+    private var pointerFadeTask: Task<Void, Never>?
     private var draggingSince: TimeInterval?
     private var lastFeedback: TimeInterval = 0
     private var lastMove: TimeInterval = 0
@@ -248,8 +260,36 @@ final class RemoteBrowserFrameModel: ObservableObject {
         }
     }
 
+    func applyRemotePointer(from state: BrowserPageStateDTO) {
+        guard let seq = state.pointerSeq,
+              seq > (remotePointer?.seq ?? 0),
+              let x = state.pointerX, let y = state.pointerY,
+              x.isFinite, y.isFinite else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        remotePointer = BrowserPointerOverlay(
+            x: x,
+            y: y,
+            kind: state.pointerKind ?? "move",
+            actor: state.pointerActor ?? "ai",
+            seq: seq,
+            receivedUptime: now
+        )
+        pointerFadeTask?.cancel()
+        pointerFadeTask = Task { @MainActor [weak self] in
+            // Repaint pulse decay smoothly, then settle to steady state.
+            for _ in 0..<8 {
+                try? await Task.sleep(nanoseconds: 220_000_000)
+                guard !Task.isCancelled, let self else { return }
+                self.objectWillChange.send()
+            }
+        }
+    }
+
     func reset() {
         endTracking()
+        pointerFadeTask?.cancel()
+        pointerFadeTask = nil
+        remotePointer = nil
         scene = 0
         preview = nil
         generation = decoder.reset()
@@ -420,10 +460,17 @@ struct BrowserPanelView: View {
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if page != nil || store.hasPendingBrowserTakeover {
+            let viewportSize: CGSize = {
+                if let page, page.viewportWidth > 0, page.viewportHeight > 0 {
+                    return CGSize(width: page.viewportWidth, height: page.viewportHeight)
+                }
+                return frames.size
+            }()
             RemoteBrowserCanvas(
                 image: frames.image,
                 preview: frames.preview,
-                pageSize: frames.size,
+                remotePointer: frames.remotePointer,
+                pageSize: viewportSize,
                 mode: store.browserInputMode,
                 onInput: { input in store.sendBrowserInput(input) }
             )
@@ -480,6 +527,7 @@ private struct BrowserPanelChrome: ViewModifier {
 struct RemoteBrowserCanvas: NSViewRepresentable {
     var image: NSImage?
     var preview: BrowserDragPreview?
+    var remotePointer: BrowserPointerOverlay?
     var pageSize: CGSize
     var mode: BrowserInputMode
     var onInput: (BrowserInputEventDTO) -> Void
@@ -491,6 +539,7 @@ struct RemoteBrowserCanvas: NSViewRepresentable {
     func updateNSView(_ view: RemoteBrowserCanvasView, context: Context) {
         view.image = image
         view.preview = preview
+        view.remotePointer = remotePointer
         view.pageSize = pageSize
         view.onInput = onInput
         if view.mode != mode {
@@ -506,6 +555,7 @@ struct RemoteBrowserCanvas: NSViewRepresentable {
 final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
     var image: NSImage?
     var preview: BrowserDragPreview?
+    var remotePointer: BrowserPointerOverlay?
     var pageSize = CGSize(width: 1280, height: 860)
     var mode: BrowserInputMode = .preview {
         didSet {
@@ -513,6 +563,8 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
                 cancelPendingDragFlush()
                 activeDragButton = nil
                 lastDragPoint = nil
+                localDragStartPagePoint = nil
+                localHoverPagePoint = nil
             }
         }
     }
@@ -523,6 +575,10 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
     private var lastHoverSentAt: TimeInterval = 0
     private var lastDragPoint: CGPoint?
     private var activeDragButton: String?
+    private var localDragStartPagePoint: CGPoint?
+    private var localHoverPagePoint: CGPoint?
+    private var localClickRipple: (pagePoint: CGPoint, uptime: TimeInterval)?
+    private var rippleRedrawTask: DispatchWorkItem?
     private var pendingDragFlush: DispatchWorkItem?
     private var hoverTrackingArea: NSTrackingArea?
 
@@ -540,12 +596,182 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
         }
         let area = NSTrackingArea(
             rect: .zero,
-            options: [.mouseMoved, .activeAlways, .inVisibleRect],
+            options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
             owner: self,
             userInfo: nil
         )
         addTrackingArea(area)
         hoverTrackingArea = area
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if activeDragButton == nil, localHoverPagePoint != nil {
+            localHoverPagePoint = nil
+            needsDisplay = true
+        }
+    }
+
+    private func viewPoint(forPagePoint pt: CGPoint, in rect: CGRect) -> CGPoint {
+        guard pageSize.width > 0, pageSize.height > 0 else { return rect.origin }
+        return CGPoint(
+            x: rect.minX + (pt.x / pageSize.width) * rect.width,
+            y: rect.minY + (pt.y / pageSize.height) * rect.height
+        )
+    }
+
+    private func scheduleRippleFrames(steps: Int = 6) {
+        rippleRedrawTask?.cancel()
+        guard steps > 0 else { return }
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.needsDisplay = true
+            self.scheduleRippleFrames(steps: steps - 1)
+        }
+        rippleRedrawTask = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08, execute: item)
+    }
+
+    private func drawVectorCursorArrow(at tip: CGPoint, fill: NSColor) {
+        let arrow = NSBezierPath()
+        arrow.move(to: tip)
+        arrow.line(to: CGPoint(x: tip.x, y: tip.y + 15.5))
+        arrow.line(to: CGPoint(x: tip.x + 4.3, y: tip.y + 12.0))
+        arrow.line(to: CGPoint(x: tip.x + 7.2, y: tip.y + 18.2))
+        arrow.line(to: CGPoint(x: tip.x + 9.7, y: tip.y + 17.0))
+        arrow.line(to: CGPoint(x: tip.x + 6.8, y: tip.y + 10.8))
+        arrow.line(to: CGPoint(x: tip.x + 11.8, y: tip.y + 10.8))
+        arrow.close()
+
+        NSColor.white.withAlphaComponent(0.96).setStroke()
+        arrow.lineWidth = 2.4
+        arrow.lineJoinStyle = .round
+        arrow.stroke()
+        fill.setFill()
+        arrow.fill()
+    }
+
+    private func drawPointerOverlays(in rect: CGRect) {
+        let now = ProcessInfo.processInfo.systemUptime
+
+        // 1. Remote AI (or remote-confirmed user) pointer & click/scroll indicator.
+        if let ptr = remotePointer {
+            let age = max(0, now - ptr.receivedUptime)
+            let p = viewPoint(forPagePoint: CGPoint(x: ptr.x, y: ptr.y), in: rect)
+            if ptr.actor == "ai" && age < 6.0 {
+                let fade = age > 4.0 ? CGFloat(max(0, (6.0 - age) / 2.0)) : 1.0
+                if ptr.kind == "click" && age < 1.5 {
+                    let progress = CGFloat(age / 1.5)
+                    let radius = 6.0 + progress * 18.0
+                    let ring = NSBezierPath(ovalIn: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2))
+                    NSColor.controlAccentColor.withAlphaComponent((1.0 - progress) * 0.85).setStroke()
+                    ring.lineWidth = 2.2
+                    ring.stroke()
+                } else if ptr.kind.hasPrefix("wheel") && age < 1.2 {
+                    let isDown = ptr.kind == "wheel_down"
+                    let badge = NSAttributedString(
+                        string: isDown ? "AI 向下滚动 ↓" : "AI 向上滚动 ↑",
+                        attributes: [
+                            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+                            .foregroundColor: NSColor.white,
+                        ]
+                    )
+                    let sz = badge.size()
+                    let pill = CGRect(x: p.x - sz.width / 2 - 8, y: p.y - sz.height / 2 - 4, width: sz.width + 16, height: sz.height + 8)
+                    let path = NSBezierPath(roundedRect: pill, xRadius: 8, yRadius: 8)
+                    NSColor.controlAccentColor.withAlphaComponent(0.88 * fade).setFill()
+                    path.fill()
+                    badge.draw(at: CGPoint(x: pill.minX + 8, y: pill.minY + 4))
+                }
+                drawVectorCursorArrow(at: p, fill: NSColor.controlAccentColor.withAlphaComponent(0.95 * fade))
+            } else if interactive, ptr.actor == "user", activeDragButton != nil, age < 1.0 {
+                // Subtle remote-confirmed target ring during high-RTT drags.
+                let r: CGFloat = 5.0
+                let ackRing = NSBezierPath(ovalIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+                NSColor.systemGreen.withAlphaComponent(0.75).setStroke()
+                ackRing.lineWidth = 1.5
+                ackRing.stroke()
+            }
+        }
+
+        // 2. Local interactive user feedback: click ripple, active drag trajectory, and hover target ring.
+        guard interactive else { return }
+
+        if let ripple = localClickRipple {
+            let age = now - ripple.uptime
+            if age >= 0 && age < 0.55 {
+                let p = viewPoint(forPagePoint: ripple.pagePoint, in: rect)
+                let t = CGFloat(age / 0.55)
+                let radius = 5.0 + t * 16.0
+                let ring = NSBezierPath(ovalIn: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2))
+                NSColor.white.withAlphaComponent((1.0 - t) * 0.85).setStroke()
+                ring.lineWidth = 3.2
+                ring.stroke()
+                NSColor.systemOrange.withAlphaComponent((1.0 - t) * 0.95).setStroke()
+                ring.lineWidth = 1.8
+                ring.stroke()
+            }
+        }
+
+        if activeDragButton != nil, let startPage = localDragStartPagePoint, let curPage = lastDragPoint {
+            let startPt = viewPoint(forPagePoint: startPage, in: rect)
+            let curPt = viewPoint(forPagePoint: curPage, in: rect)
+
+            // Drag line from press anchor to current drag tip.
+            let line = NSBezierPath()
+            line.move(to: startPt)
+            line.line(to: curPt)
+            NSColor.white.withAlphaComponent(0.8).setStroke()
+            line.lineWidth = 3.0
+            line.stroke()
+            let dash: [CGFloat] = [5, 3]
+            line.setLineDash(dash, count: dash.count, phase: 0)
+            NSColor.systemOrange.setStroke()
+            line.lineWidth = 1.8
+            line.stroke()
+
+            let startDot = NSBezierPath(ovalIn: CGRect(x: startPt.x - 4, y: startPt.y - 4, width: 8, height: 8))
+            NSColor.white.setFill()
+            startDot.fill()
+            NSColor.systemOrange.setStroke()
+            startDot.lineWidth = 1.8
+            startDot.stroke()
+
+            let tipRing = NSBezierPath(ovalIn: CGRect(x: curPt.x - 8, y: curPt.y - 8, width: 16, height: 16))
+            NSColor.white.withAlphaComponent(0.9).setStroke()
+            tipRing.lineWidth = 2.8
+            tipRing.stroke()
+            NSColor.systemOrange.setStroke()
+            tipRing.lineWidth = 1.6
+            tipRing.stroke()
+
+            let dx = Int((curPage.x - startPage.x).rounded())
+            if abs(dx) >= 4 {
+                let label = NSAttributedString(
+                    string: dx >= 0 ? "+\(dx) px" : "\(dx) px",
+                    attributes: [
+                        .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold),
+                        .foregroundColor: NSColor.white,
+                    ]
+                )
+                let sz = label.size()
+                let pillY = max(rect.minY + 4, curPt.y - 26)
+                let pillX = min(max(rect.minX + 4, curPt.x - sz.width / 2 - 5), rect.maxX - sz.width - 14)
+                let pill = CGRect(x: pillX, y: pillY, width: sz.width + 10, height: sz.height + 4)
+                let bg = NSBezierPath(roundedRect: pill, xRadius: 5, yRadius: 5)
+                NSColor.black.withAlphaComponent(0.72).setFill()
+                bg.fill()
+                label.draw(at: CGPoint(x: pill.minX + 5, y: pill.minY + 2))
+            }
+        } else if let hoverPage = localHoverPagePoint {
+            let hp = viewPoint(forPagePoint: hoverPage, in: rect)
+            let ring = NSBezierPath(ovalIn: CGRect(x: hp.x - 6, y: hp.y - 6, width: 12, height: 12))
+            NSColor.white.withAlphaComponent(0.75).setStroke()
+            ring.lineWidth = 2.2
+            ring.stroke()
+            NSColor.systemOrange.withAlphaComponent(0.85).setStroke()
+            ring.lineWidth = 1.2
+            ring.stroke()
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -562,27 +788,41 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
             text.draw(at: NSPoint(x: bounds.midX - text.size().width / 2, y: 40))
             return
         }
+        let rect = pageRect
         image.draw(
-            in: pageRect,
+            in: rect,
             from: .zero,
             operation: .copy,
             fraction: 1,
             respectFlipped: true,
-            hints: [.interpolation: activeDragButton != nil ? NSImageInterpolation.medium : NSImageInterpolation.high]
+            hints: [.interpolation: NSImageInterpolation.high]
         )
         if let preview {
             let patch = preview.patch
-            let scaleX = pageRect.width / CGFloat(patch.fullWidth)
-            let scaleY = pageRect.height / CGFloat(patch.fullHeight)
-            let rect = CGRect(x: pageRect.minX + CGFloat(patch.x) * scaleX,
-                              y: pageRect.minY + CGFloat(patch.y) * scaleY,
-                              width: CGFloat(patch.width) * scaleX, height: CGFloat(patch.height) * scaleY)
-            preview.image.draw(in: rect, from: .zero, operation: .copy, fraction: 1,
-                               respectFlipped: true, hints: [.interpolation: NSImageInterpolation.medium])
+            let scaleX = rect.width / CGFloat(patch.fullWidth)
+            let scaleY = rect.height / CGFloat(patch.fullHeight)
+            let patchRect = CGRect(
+                x: rect.minX + CGFloat(patch.x) * scaleX,
+                y: rect.minY + CGFloat(patch.y) * scaleY,
+                width: CGFloat(patch.width) * scaleX,
+                height: CGFloat(patch.height) * scaleY
+            )
+            preview.image.draw(
+                in: patchRect,
+                from: .zero,
+                operation: .copy,
+                fraction: 1,
+                respectFlipped: true,
+                hints: [.interpolation: NSImageInterpolation.high]
+            )
         }
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(rect: rect).addClip()
+        drawPointerOverlays(in: rect)
+        NSGraphicsContext.restoreGraphicsState()
         if interactive {
             NSColor.systemOrange.setStroke()
-            let path = NSBezierPath(rect: pageRect.insetBy(dx: 1, dy: 1))
+            let path = NSBezierPath(rect: rect.insetBy(dx: 1, dy: 1))
             path.lineWidth = 2
             path.stroke()
         }
@@ -643,20 +883,24 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
             } else {
                 emitMousePoint(.mouseMoved, point: p, button: button, modifiers: modifiers(event))
             }
+            localHoverPagePoint = p
         }
         activeDragButton = nil
         lastDragPoint = nil
+        localDragStartPagePoint = nil
+        needsDisplay = true
     }
 
     private func handleDragMove(_ event: NSEvent, button: String) {
         guard mode != .preview, activeDragButton == button, let p = pagePoint(event, clampToPage: true) else { return }
+        lastDragPoint = p
+        needsDisplay = true
         let mods = modifiers(event)
         let now = ProcessInfo.processInfo.systemUptime
         let elapsed = now - lastDragSentAt
         if elapsed >= 0.016 {
             cancelPendingDragFlush()
             lastDragSentAt = now
-            lastDragPoint = p
             emitMousePoint(.mouseMoved, point: p, button: button, modifiers: mods)
             return
         }
@@ -676,7 +920,13 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        guard interactive, image != nil, activeDragButton == nil, let p = pagePoint(event) else { return }
+        guard interactive, image != nil, activeDragButton == nil else { return }
+        let p = pagePoint(event)
+        if localHoverPagePoint != p {
+            localHoverPagePoint = p
+            needsDisplay = true
+        }
+        guard let p else { return }
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastHoverSentAt >= 0.032 else { return }
         lastHoverSentAt = now
@@ -694,11 +944,17 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
         guard mode != .preview, image != nil, let p = pagePoint(event) else {
             activeDragButton = nil
             lastDragPoint = nil
+            localDragStartPagePoint = nil
             return
         }
         lastDragSentAt = 0
         activeDragButton = button
         lastDragPoint = p
+        localDragStartPagePoint = p
+        localHoverPagePoint = p
+        localClickRipple = (p, ProcessInfo.processInfo.systemUptime)
+        needsDisplay = true
+        scheduleRippleFrames()
         emitMousePoint(
             .mousePressed,
             point: p,
@@ -907,6 +1163,11 @@ final class BrowserWindowController: NSObject, NSWindowDelegate {
         guard let panel else { return }
         panel.acceptsKey = false
         panel.orderOut(nil)
+    }
+
+    func applyConfiguredSizeIfVisible() {
+        guard let panel, panel.isVisible else { return }
+        panel.setFrame(targetFrame(), display: true)
     }
 
     func syncInput(mode: BrowserInputMode) {

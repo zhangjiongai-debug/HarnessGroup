@@ -168,6 +168,7 @@ fileprivate struct QuicStreamOpenHeader: Encodable, Sendable {
     var shell: String?
     var supports_delta: Bool?
     var supports_regions: Bool?
+    var supports_scaled_viewport: Bool?
 }
 
 fileprivate struct QuicStreamOpenAck: Decodable, Sendable {
@@ -748,7 +749,8 @@ final class QuicBrowserSession: @unchecked Sendable {
             kind: "browser",
             session_id: sessionID,
             supports_delta: true,
-            supports_regions: true
+            supports_regions: true,
+            supports_scaled_viewport: true
         )
         let (stream, ack, connectedHost) = try await QuicDirectStream.open(info: info, header: header, localPort: localPort)
         return QuicBrowserSession(

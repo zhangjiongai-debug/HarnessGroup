@@ -4,15 +4,15 @@ use image::{ExtendedColorType, ImageFormat};
 /// Tile edge length in pixels for dirty-region scanning.
 const TILE_SIZE: u32 = 32;
 /// Per-channel RGB difference threshold to ignore JPEG compression ringing noise.
-const PIXEL_DIFF_THRESHOLD: u8 = 12;
+const PIXEL_DIFF_THRESHOLD: u8 = 8;
 /// Pixel sampling stride inside each tile during dirty detection (2 => 4x faster scan).
 const SCAN_STRIDE: u32 = 2;
 /// Fallback to full keyframe when the dirty bounding rect exceeds this share of viewport area.
 const MAX_PATCH_AREA_RATIO: f64 = 0.45;
 /// Force a full keyframe after this many consecutive patches to prevent cumulative JPEG drift.
 const MAX_DELTAS_BEFORE_KEYFRAME: u32 = 60;
-/// JPEG quality for cropped dirty-region patches (slightly sharper for slider/captcha regions).
-const PATCH_JPEG_QUALITY: u8 = 62;
+/// JPEG quality for cropped dirty-region patches (crisp text, hover states, and captcha sliders).
+const PATCH_JPEG_QUALITY: u8 = 78;
 /// Only emit a patch if its encoded byte size is strictly smaller than this % of the full JPEG.
 const MAX_PATCH_BYTE_RATIO_PCT: usize = 85;
 
@@ -93,9 +93,15 @@ impl BrowserDeltaEncoder {
         };
         if jpeg.len() > bytes && !self.prev_rgb.is_empty() {
             if let Ok(image) = image::load_from_memory_with_format(jpeg, ImageFormat::Jpeg) {
-                if let Some(preview) =
-                    crate::browser_interaction::fit_jpeg(&image.into_rgb8(), bytes, 45)
-                {
+                let rgb = image.into_rgb8();
+                let enforce_floor = rgb.width() >= 480;
+                if let Some(preview) = crate::browser_interaction::fit_jpeg_with_floor(
+                    &rgb,
+                    bytes,
+                    68,
+                    if enforce_floor { 0.65 } else { 0.0 },
+                    enforce_floor,
+                ) {
                     *jpeg = preview;
                     // A newer full preview covers all older work. Repeated large
                     // patches can be refined together from the latest reference.

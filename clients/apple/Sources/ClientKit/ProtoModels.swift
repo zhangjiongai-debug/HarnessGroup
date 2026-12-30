@@ -1507,11 +1507,17 @@ struct BrowserPageStateDTO: Codable, Equatable, Sendable {
     var viewportHeight: Double = 860
     var updatedAtUnixMs: Int64 = 0
     var errorMessage: String = ""
+    var pointerX: Double?
+    var pointerY: Double?
+    var pointerKind: String?
+    var pointerActor: String?
+    var pointerSeq: UInt64?
 
     enum CodingKeys: String, CodingKey {
         case sessionId, workerId, active, url, title, controller, handoffReason
         case loginPage, paymentPromptPending, canGoBack, canGoForward
         case viewportWidth, viewportHeight, updatedAtUnixMs, errorMessage
+        case pointerX, pointerY, pointerKind, pointerActor, pointerSeq
     }
 
     init() {}
@@ -1533,6 +1539,12 @@ struct BrowserPageStateDTO: Codable, Equatable, Sendable {
         viewportHeight = (try? c.decodeIfPresent(Double.self, forKey: .viewportHeight)) ?? 860
         updatedAtUnixMs = ProtoNum.decodeInt64(c, forKey: .updatedAtUnixMs)
         errorMessage = (try? c.decodeIfPresent(String.self, forKey: .errorMessage)) ?? ""
+        pointerX = try? c.decodeIfPresent(Double.self, forKey: .pointerX)
+        pointerY = try? c.decodeIfPresent(Double.self, forKey: .pointerY)
+        pointerKind = try? c.decodeIfPresent(String.self, forKey: .pointerKind)
+        pointerActor = try? c.decodeIfPresent(String.self, forKey: .pointerActor)
+        let pSeq = ProtoNum.decodeUInt64(c, forKey: .pointerSeq)
+        pointerSeq = pSeq > 0 ? pSeq : nil
     }
 }
 

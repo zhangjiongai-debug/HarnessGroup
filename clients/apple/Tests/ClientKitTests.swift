@@ -2320,6 +2320,14 @@ extension ClientKitTestRunner {
         precondition(fields["stale_dropped"] as? UInt64 == 2)
         precondition(fields["avg_frame_age_ms"] as? Int64 == 60)
         precondition(fields["max_frame_age_ms"] as? Int64 == 80)
+
+        // 4. 70% default float size & out-of-band pointer overlay metadata decoding.
+        precondition(BrowserPiP.defaultFloatSize == CGSize(width: 880, height: 600))
+        let ptrJSON = Data(#"{"sessionId":"s1","active":true,"viewportWidth":1280,"viewportHeight":860,"pointerX":512.5,"pointerY":340.0,"pointerKind":"click","pointerActor":"ai","pointerSeq":9}"#.utf8)
+        let decodedPtrState = try JSONDecoder().decode(BrowserPageStateDTO.self, from: ptrJSON)
+        precondition(decodedPtrState.pointerX == 512.5 && decodedPtrState.pointerY == 340.0)
+        precondition(decodedPtrState.pointerKind == "click" && decodedPtrState.pointerActor == "ai")
+        precondition(decodedPtrState.pointerSeq == 9)
         print("Browser delta codec, compositor & stats tests passed!")
     }
 }

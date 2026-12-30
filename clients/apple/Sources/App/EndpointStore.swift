@@ -304,16 +304,33 @@ final class EndpointStore: ObservableObject {
         }
     }
     @Published var browserFloatWidth: Double = {
+        if !UserDefaults.standard.bool(forKey: "browser.floatScale70V1") {
+            let legacyW = UserDefaults.standard.double(forKey: "browser.floatWidth")
+            let legacyH = UserDefaults.standard.double(forKey: "browser.floatHeight")
+            if legacyW == 1120 || legacyW == 0 {
+                UserDefaults.standard.removeObject(forKey: "browser.floatWidth")
+            }
+            if legacyH == 780 || legacyH == 0 {
+                UserDefaults.standard.removeObject(forKey: "browser.floatHeight")
+            }
+            UserDefaults.standard.set(true, forKey: "browser.floatScale70V1")
+        }
         let saved = UserDefaults.standard.double(forKey: "browser.floatWidth")
         return saved >= Double(BrowserPiP.minSize.width) ? saved : Double(BrowserPiP.defaultFloatSize.width)
     }() {
-        didSet { UserDefaults.standard.set(browserFloatWidth, forKey: "browser.floatWidth") }
+        didSet {
+            UserDefaults.standard.set(browserFloatWidth, forKey: "browser.floatWidth")
+            browserWindow.applyConfiguredSizeIfVisible()
+        }
     }
     @Published var browserFloatHeight: Double = {
         let saved = UserDefaults.standard.double(forKey: "browser.floatHeight")
         return saved >= Double(BrowserPiP.minSize.height) ? saved : Double(BrowserPiP.defaultFloatSize.height)
     }() {
-        didSet { UserDefaults.standard.set(browserFloatHeight, forKey: "browser.floatHeight") }
+        didSet {
+            UserDefaults.standard.set(browserFloatHeight, forKey: "browser.floatHeight")
+            browserWindow.applyConfiguredSizeIfVisible()
+        }
     }
     var hasLocalPermissionOverrides: Bool {
         sessionPermission != nil || permissionOverrides != ExecutionPolicyDTO()
@@ -3442,6 +3459,9 @@ extension EndpointStore {
 
     func applyBrowserState(_ st: BrowserPageStateDTO, activateIfActive: Bool) {
         if !st.sessionId.isEmpty && st.sessionId != selectedSessionID { return }
+        if st.active {
+            browserFrames.applyRemotePointer(from: st)
+        }
         if isBrowserStateMateriallyEqual(browserState, st) {
             if activateIfActive && st.active && !browserHostActive {
                 browserHostActive = true

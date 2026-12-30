@@ -28,6 +28,24 @@ use self::snapshot::{
 
 pub type BrowserStreamSink = Arc<dyn Fn(BrowserStreamEvent) + Send + Sync>;
 
+/// Stream screencast frames at 70% of the 1280x860 CSS desktop viewport (896x602, ~51% fewer pixels)
+/// with higher JPEG quality so NAT-punched P2P streaming stays both sharp and fluid without
+/// triggering mobile responsive layouts in websites.
+pub const SCREENCAST_MAX_WIDTH: u32 = 896;
+pub const SCREENCAST_MAX_HEIGHT: u32 = 602;
+pub const SCREENCAST_JPEG_QUALITY: u8 = 76;
+
+#[derive(Debug, Clone)]
+pub struct BrowserPointerEvent {
+    pub session_id: String,
+    pub x: f64,
+    pub y: f64,
+    pub kind: String,
+    pub actor: String,
+    pub seq: u64,
+    pub timestamp_unix_ms: i64,
+}
+
 const BROWSER_CDP_ACTION_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone)]
@@ -50,6 +68,7 @@ pub struct BrowserPage {
     pub payment_prompt_pending: bool,
     pub dom_login_wall: bool,
     pub last_mouse_pos: Option<(f64, f64)>,
+    pub last_pointer: Option<BrowserPointerEvent>,
     pub mouse_buttons_down: u8,
     /// Client drag samples received since the last press, excluding interpolated moves.
     pub drag_samples: u32,
@@ -78,6 +97,7 @@ impl BrowserPage {
             payment_prompt_pending: false,
             dom_login_wall: false,
             last_mouse_pos: None,
+            last_pointer: None,
             mouse_buttons_down: 0,
             drag_samples: 0,
             last_frame_seq: 0,
@@ -170,6 +190,8 @@ pub struct BrowserManager {
     launch_lock: Mutex<()>,
     control_notify: Arc<Notify>,
     frame_seq: Arc<AtomicU64>,
+    pointer_seq: Arc<AtomicU64>,
+    pointer_tx: tokio::sync::broadcast::Sender<BrowserPointerEvent>,
     session_projects: Mutex<HashMap<String, String>>,
     project_instances: Mutex<HashMap<String, Arc<BrowserManager>>>,
 }
@@ -194,7 +216,17 @@ impl BrowserManager {
         headless: bool,
         explicit_cdp_url: Option<String>,
     ) -> Arc<Self> {
-        Self::new_inner(worker_id, profile_dir, headless, explicit_cdp_url, false)
+        let (pointer_tx, _) = tokio::sync::broadcast::channel(128);
+        let pointer_seq = Arc::new(AtomicU64::new(0));
+        Self::new_inner(
+            worker_id,
+            profile_dir,
+            headless,
+            explicit_cdp_url,
+            false,
+            pointer_seq,
+            pointer_tx,
+        )
     }
 
     fn new_inner(
@@ -203,6 +235,8 @@ impl BrowserManager {
         headless: bool,
         explicit_cdp_url: Option<String>,
         is_project_child: bool,
+        pointer_seq: Arc<AtomicU64>,
+        pointer_tx: tokio::sync::broadcast::Sender<BrowserPointerEvent>,
     ) -> Arc<Self> {
         Arc::new(Self {
             worker_id,
@@ -224,9 +258,47 @@ impl BrowserManager {
             launch_lock: Mutex::new(()),
             control_notify: Arc::new(Notify::new()),
             frame_seq: Arc::new(AtomicU64::new(0)),
+            pointer_seq,
+            pointer_tx,
             session_projects: Mutex::new(HashMap::new()),
             project_instances: Mutex::new(HashMap::new()),
         })
+    }
+
+    pub fn subscribe_pointer(&self) -> tokio::sync::broadcast::Receiver<BrowserPointerEvent> {
+        self.pointer_tx.subscribe()
+    }
+
+    pub async fn latest_pointer(&self, session_id: &str) -> Option<BrowserPointerEvent> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.latest_pointer(session_id)).await;
+        }
+        self.inner
+            .lock()
+            .await
+            .pages
+            .get(session_id)
+            .and_then(|p| p.last_pointer.clone())
+    }
+
+    async fn emit_pointer(&self, session_id: &str, x: f64, y: f64, kind: &str, actor: &str) {
+        let ev = BrowserPointerEvent {
+            session_id: session_id.to_string(),
+            x,
+            y,
+            kind: kind.to_string(),
+            actor: actor.to_string(),
+            seq: self.pointer_seq.fetch_add(1, Ordering::SeqCst) + 1,
+            timestamp_unix_ms: now_ms(),
+        };
+        {
+            let mut guard = self.inner.lock().await;
+            if let Some(page) = guard.pages.get_mut(session_id) {
+                page.last_mouse_pos = Some((x, y));
+                page.last_pointer = Some(ev.clone());
+            }
+        }
+        let _ = self.pointer_tx.send(ev);
     }
 
     /// Returns the isolated Chromium `--user-data-dir` path for a given `project_id`.
@@ -274,6 +346,8 @@ impl BrowserManager {
             self.headless,
             None,
             true,
+            Arc::clone(&self.pointer_seq),
+            self.pointer_tx.clone(),
         );
         child.inner.lock().await.stream_sink = sink;
         instances.insert(key, Arc::clone(&child));
@@ -1301,9 +1375,9 @@ impl BrowserManager {
                 "Page.startScreencast",
                 json!({
                     "format": "jpeg",
-                    "quality": 58,
-                    "maxWidth": 1280,
-                    "maxHeight": 860,
+                    "quality": SCREENCAST_JPEG_QUALITY,
+                    "maxWidth": SCREENCAST_MAX_WIDTH,
+                    "maxHeight": SCREENCAST_MAX_HEIGHT,
                     "everyNthFrame": 1
                 }),
                 Some(cdp_sid),
@@ -1553,6 +1627,14 @@ impl BrowserManager {
                 let _ = conn
                     .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
                     .await;
+                self.emit_pointer(
+                    session_id,
+                    input.x,
+                    input.y,
+                    if buttons != 0 { "drag" } else { "move" },
+                    "user",
+                )
+                .await;
             }
             BrowserInputKind::MousePressed | BrowserInputKind::MouseReleased => {
                 if kind == BrowserInputKind::MouseReleased && prev_buttons_down != 0 {
@@ -1588,6 +1670,18 @@ impl BrowserManager {
                 let params = build_mouse_dispatch_params(kind, &input);
                 let started = tokio::time::Instant::now();
                 let reply = conn.enqueue(METHOD, params, Some(&cdp_sid)).await?;
+                self.emit_pointer(
+                    session_id,
+                    input.x,
+                    input.y,
+                    if kind == BrowserInputKind::MousePressed {
+                        "press"
+                    } else {
+                        "release"
+                    },
+                    "user",
+                )
+                .await;
                 let sid = session_id.to_string();
                 tokio::spawn(async move {
                     let cdp_ok = reply.wait(METHOD, Duration::from_secs(2)).await.is_ok();
@@ -1612,6 +1706,18 @@ impl BrowserManager {
                         Some(&cdp_sid),
                     )
                     .await;
+                self.emit_pointer(
+                    session_id,
+                    input.x,
+                    input.y,
+                    if input.delta_y >= 0.0 {
+                        "wheel_down"
+                    } else {
+                        "wheel_up"
+                    },
+                    "user",
+                )
+                .await;
             }
             BrowserInputKind::Key => {
                 if let Some(k) = named_key(&input.key) {
@@ -1942,7 +2048,13 @@ impl BrowserManager {
         Ok((page, waited))
     }
 
-    async fn mouse_click(&self, cdp_sid: &str, x: f64, y: f64) -> Result<(), CdpError> {
+    async fn mouse_click(
+        &self,
+        session_id: &str,
+        cdp_sid: &str,
+        x: f64,
+        y: f64,
+    ) -> Result<(), CdpError> {
         let conn = self.conn().await?;
         conn.send(
             "Input.dispatchMouseEvent",
@@ -1979,6 +2091,7 @@ impl BrowserManager {
             Duration::from_secs(10),
         )
         .await?;
+        self.emit_pointer(session_id, x, y, "click", "ai").await;
         Ok(())
     }
 
@@ -2147,9 +2260,11 @@ impl BrowserManager {
 
         let before_url = page.url.clone();
         if target.reachable {
-            self.mouse_click(&page.cdp_session_id, target.x, target.y)
+            self.mouse_click(session_id, &page.cdp_session_id, target.x, target.y)
                 .await?;
         } else {
+            self.emit_pointer(session_id, target.x, target.y, "click", "ai")
+                .await;
             let js = format!(
                 "(() => {{ const el = document.querySelector('[data-hs-ref=\"{ref_id}\"]'); if (el) el.click(); return !!el; }})()"
             );
@@ -2251,7 +2366,8 @@ impl BrowserManager {
         }
 
         let before_url = page.url.clone();
-        self.mouse_click(&page.cdp_session_id, x, y).await?;
+        self.mouse_click(session_id, &page.cdp_session_id, x, y)
+            .await?;
         tokio::time::sleep(Duration::from_millis(600)).await;
         let cur_url = {
             let guard = self.inner.lock().await;
@@ -2346,7 +2462,7 @@ impl BrowserManager {
         }
 
         if target.reachable {
-            self.mouse_click(&page.cdp_session_id, target.x, target.y)
+            self.mouse_click(session_id, &page.cdp_session_id, target.x, target.y)
                 .await?;
         }
         let _ = self
@@ -2453,6 +2569,14 @@ impl BrowserManager {
             Duration::from_secs(10),
         )
         .await?;
+        self.emit_pointer(
+            session_id,
+            page.frame_width / 2.0,
+            page.frame_height / 2.0,
+            if down { "wheel_down" } else { "wheel_up" },
+            "ai",
+        )
+        .await;
         tokio::time::sleep(Duration::from_millis(500)).await;
         let pos = self
             .evaluate(

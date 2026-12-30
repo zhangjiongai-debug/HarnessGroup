@@ -55,57 +55,73 @@ pub struct Budget {
 
 impl Budget {
     pub fn new(rtt: Duration, cwnd: u64, lossy: bool, takeover: bool, dragging: bool) -> Self {
-        let weak = lossy || rtt >= Duration::from_millis(120) || cwnd < 9_000;
-        // Bound the amount of unsupersedable data even *before* handoff. Otherwise
-        // an in-progress navigation can still block the first user-controlled frame.
+        let weak = lossy || rtt >= Duration::from_millis(200) || cwnd < 10_000;
+        // Bound unsupersedable in-flight data without starving 70%-scaled (896x602) frames
+        // down into unreadable 4-6 KB mosaic thumbnails on cross-NAT links.
         let bytes = if weak {
-            (cwnd.saturating_mul(160) / (rtt.as_millis() as u64).max(40)).clamp(4096, 24576)
+            (cwnd.saturating_mul(220) / (rtt.as_millis() as u64).max(40)).clamp(16_384, 49_152)
                 as usize
         } else if takeover {
-            48 * 1024
+            72 * 1024
         } else {
             usize::MAX
         };
         Self {
-            bytes: if dragging { bytes.min(6144) } else { bytes },
-            window: (cwnd as usize).clamp(3072, 8192),
+            bytes: if dragging { bytes.min(28 * 1024) } else { bytes },
+            window: (cwnd as usize).clamp(12_288, 32_768),
         }
     }
 
     pub fn can_send(self, count: usize, outstanding: usize, largest: usize) -> bool {
-        count == 0 || (count < 4 && largest <= 2048 && outstanding + 1024 <= self.window)
+        count == 0 || (count < 4 && largest <= 8192 && outstanding + 2048 <= self.window)
     }
 
-    /// Restrict a pipelined frame to the unused part of the small-frame window.
-    /// Slow releases also bound single frames for a few seconds after a stall.
+    /// Restrict a pipelined frame to the unused part of the small-frame window,
+    /// keeping an 8 KB floor so pipelining never forces severe mosaic downsampling.
     pub fn frame_limit(self, outstanding: usize, recent_limit: Option<usize>) -> usize {
         let limit = self.bytes.min(recent_limit.unwrap_or(usize::MAX));
         if outstanding == 0 {
             limit
         } else {
-            limit.min(self.window.saturating_sub(outstanding))
+            limit.min(self.window.saturating_sub(outstanding).max(8192))
         }
     }
 
     pub fn slow_release(bytes: usize, hold: Duration) -> Option<usize> {
         // Tiny frames mainly measure the RTT. Use larger transfers to estimate
-        // the payload that could be delivered in the next 160 ms.
-        if bytes < 4096 || hold < Duration::from_millis(400) {
+        // the payload that could be delivered promptly while preserving readability.
+        if bytes < 8192 || hold < Duration::from_millis(500) {
             return None;
         }
-        Some((bytes.saturating_mul(160) / hold.as_millis() as usize).clamp(4096, 24576))
+        Some((bytes.saturating_mul(220) / hold.as_millis() as usize).clamp(16_384, 49_152))
     }
 }
 
 /// Keep the original destination coordinates. The client scales this JPEG into
 /// that rectangle, so no viewport or input mapping changes during adaptation.
 pub fn fit_jpeg(rgb: &RgbImage, budget: usize, quality: u8) -> Option<Vec<u8>> {
+    fit_jpeg_with_floor(rgb, budget, quality, 0.0, false)
+}
+
+/// Fits a browser frame to `budget` while enforcing `min_scale` on large canvases so text
+/// and captcha pieces never collapse into an unreadable low-res mosaic.
+pub fn fit_jpeg_with_floor(
+    rgb: &RgbImage,
+    budget: usize,
+    quality: u8,
+    min_scale: f64,
+    allow_floor_overflow: bool,
+) -> Option<Vec<u8>> {
     let (w, h) = rgb.dimensions();
     if w == 0 || h == 0 || budget < 700 {
         return None;
     }
     let pixels = (w as f64) * (h as f64);
-    let mut scale = (((budget - 600) as f64 * 20.0) / pixels).sqrt().min(1.0);
+    let floor = min_scale.clamp(0.0, 1.0);
+    let mut scale = (((budget - 600) as f64 * 20.0) / pixels)
+        .sqrt()
+        .clamp(floor, 1.0);
+    let mut last_encoded = None;
     for attempt in 0..5 {
         let width = ((w as f64 * scale).round() as u32).max(1);
         let height = ((h as f64 * scale).round() as u32).max(1);
@@ -117,15 +133,26 @@ pub fn fit_jpeg(rgb: &RgbImage, budget: usize, quality: u8) -> Option<Vec<u8>> {
             &shrunk
         };
         let mut out = Vec::new();
-        JpegEncoder::new_with_quality(&mut out, quality.saturating_sub(attempt * 5).max(20))
+        let min_q = if floor > 0.0 { 46 } else { 32 };
+        JpegEncoder::new_with_quality(&mut out, quality.saturating_sub(attempt * 5).max(min_q))
             .encode(src, width, height, ExtendedColorType::Rgb8)
             .ok()?;
         if out.len() <= budget {
             return Some(out);
         }
-        scale *= (0.92 * ((budget - 600) as f64 / (out.len() - 600) as f64).sqrt()).min(0.8);
+        last_encoded = Some(out.clone());
+        let next = scale
+            * (0.92 * ((budget - 600) as f64 / (out.len() - 600).max(1) as f64).sqrt()).min(0.82);
+        if floor > 0.0 && scale <= floor + 1e-4 {
+            break;
+        }
+        scale = next.max(floor);
     }
-    None
+    if allow_floor_overflow {
+        last_encoded
+    } else {
+        None
+    }
 }
 
 pub fn region_packet(
@@ -143,21 +170,23 @@ pub fn region_packet(
     }
     let frame = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg).ok()?;
     let (w, h) = (frame.width(), frame.height());
-    // Include the press location and current position, not just the pointer tip.
-    // Replace the whole overlay on every sample, even when its bounds move.
-    fn axis(a: f64, b: f64, css: f64, n: u32, pad: f64) -> (u32, u32) {
+    // Focus the single-MTU datagram preview tightly around the active pointer tip
+    // (extending slightly toward drag.start on short drags) so the cropped patch stays
+    // near 1:1 resolution at crisp JPEG quality instead of smearing long slider drags.
+    fn axis(start: f64, point: f64, css: f64, n: u32, trail: f64, pad: f64) -> (u32, u32) {
         let scale = n as f64 / css;
-        let lo = ((a.min(b) - pad) * scale).floor().clamp(0.0, n as f64) as u32;
-        let hi = ((a.max(b) + pad) * scale).ceil().clamp(0.0, n as f64) as u32;
+        let anchor = start.clamp(point - trail, point + trail);
+        let lo = ((anchor.min(point) - pad) * scale).floor().clamp(0.0, n as f64) as u32;
+        let hi = ((anchor.max(point) + pad) * scale).ceil().clamp(0.0, n as f64) as u32;
         (lo, hi.saturating_sub(lo))
     }
-    let (x, rw) = axis(drag.start.0, drag.point.0, viewport.0, w, 68.0);
-    let (y, rh) = axis(drag.start.1, drag.point.1, viewport.1, h, 38.0);
+    let (x, rw) = axis(drag.start.0, drag.point.0, viewport.0, w, 44.0, 72.0);
+    let (y, rh) = axis(drag.start.1, drag.point.1, viewport.1, h, 28.0, 44.0);
     if rw == 0 || rh == 0 {
         return None;
     }
     let crop = frame.crop_imm(x, y, rw, rh).into_rgb8();
-    let small = fit_jpeg(&crop, limit.min(MAX_REGION).checked_sub(REGION_HEADER)?, 52)?;
+    let small = fit_jpeg(&crop, limit.min(MAX_REGION).checked_sub(REGION_HEADER)?, 72)?;
     let mut packet = Vec::with_capacity(REGION_HEADER + small.len());
     for v in [subscription, scene, seq, timestamp.max(0) as u64] {
         packet.extend(v.to_be_bytes());
@@ -188,18 +217,18 @@ mod tests {
 
     #[test]
     fn limit_weak_links_before_handoff_and_pipeline_small_frames() {
-        let budget = Budget::new(Duration::from_millis(205), 3150, true, false, false);
-        assert_eq!(budget.bytes, 4096);
-        assert!(budget.can_send(1, 1000, 1000));
-        assert!(!budget.can_send(3, 3000, 1000));
-        assert!(!budget.can_send(1, 29980, 29980));
-        let healthy = Budget::new(Duration::from_millis(40), 32000, false, false, false);
+        let budget = Budget::new(Duration::from_millis(220), 3150, true, false, false);
+        assert_eq!(budget.bytes, 16_384);
+        assert!(budget.can_send(1, 2000, 2000));
+        assert!(!budget.can_send(3, 11_000, 2000));
+        assert!(!budget.can_send(1, 29_980, 29_980));
+        let healthy = Budget::new(Duration::from_millis(80), 32_000, false, false, false);
         assert_eq!(healthy.bytes, usize::MAX);
-        assert!(healthy.can_send(3, 5400, 1800));
-        assert!(!healthy.can_send(4, 4000, 1000));
+        assert!(healthy.can_send(3, 9_000, 3_000));
+        assert!(!healthy.can_send(4, 4_000, 1_000));
         let limit = Budget::slow_release(29_980, Duration::from_millis(3200));
-        assert_eq!(healthy.frame_limit(0, limit), 4096);
-        assert_eq!(healthy.frame_limit(5400, None), 8192 - 5400);
+        assert_eq!(healthy.frame_limit(0, limit), 16_384);
+        assert_eq!(healthy.frame_limit(5400, None), 32_000 - 5400);
         assert_eq!(Budget::slow_release(1024, Duration::from_secs(1)), None);
     }
 
@@ -260,7 +289,7 @@ mod tests {
         for (i, v) in [15u64, 42, 73, 1234].iter().enumerate() {
             assert_eq!(&packet[i * 8..i * 8 + 8], &v.to_be_bytes());
         }
-        for (i, v) in [320u32, 160, 0, 31, 320, 113].iter().enumerate() {
+        for (i, v) in [320u32, 160, 252, 89, 68, 58].iter().enumerate() {
             assert_eq!(&packet[32 + i * 4..36 + i * 4], &v.to_be_bytes());
         }
         assert!(image::load_from_memory(&packet[REGION_HEADER..]).is_ok());
