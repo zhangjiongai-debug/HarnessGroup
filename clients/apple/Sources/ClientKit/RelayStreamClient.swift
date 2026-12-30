@@ -56,9 +56,11 @@ enum RelayStreamError: LocalizedError {
 
 struct TransportConfigDTO: Codable, Equatable, Sendable {
     var quicDirectEnabled: Bool
+    var configured: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case quicDirectEnabled = "quic_direct_enabled"
+        case configured
     }
 }
 

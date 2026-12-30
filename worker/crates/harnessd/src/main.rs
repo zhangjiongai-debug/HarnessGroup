@@ -77,8 +77,8 @@ struct WorkerArgs {
     #[arg(long, env = "HARNESS_QUIC_ADVERTISE", default_value = "")]
     quic_advertise: String,
 
-    /// Opt-in flag to enable QUIC direct server (preserved but disabled by default in favor of harness-control relay).
-    #[arg(long, env = "HARNESS_QUIC_ENABLE", default_value_t = false)]
+    /// Enable QUIC direct / NAT hole-punching server by default (can still be toggled live by harness-control or disabled via --quic-disable).
+    #[arg(long, env = "HARNESS_QUIC_ENABLE", default_value_t = true)]
     quic_enable: bool,
 
     #[arg(long, env = "HARNESS_QUIC_DISABLE", default_value_t = false)]

@@ -30,14 +30,28 @@ const (
 )
 
 func isQuicDirectEnabled(ctx context.Context, st store.Store) bool {
+	enabled, _ := loadQuicDirectConfig(ctx, st)
+	return enabled
+}
+
+// loadQuicDirectConfig returns (enabled, configured). NAT hole-punched QUIC direct
+// is enabled by default when no explicit setting has been persisted in app_meta.
+func loadQuicDirectConfig(ctx context.Context, st store.Store) (bool, bool) {
 	if st == nil {
-		return false
+		return true, false
 	}
 	val, err := st.GetMeta(ctx, transportQuicDirectMetaKey)
 	if err != nil {
-		return false
+		if errors.Is(err, store.ErrNotFound) {
+			return true, false
+		}
+		return true, false
 	}
-	return strings.EqualFold(strings.TrimSpace(val), "true")
+	trimmed := strings.TrimSpace(val)
+	if trimmed == "" {
+		return true, false
+	}
+	return !strings.EqualFold(trimmed, "false"), true
 }
 
 type RelayService struct {
@@ -395,6 +409,7 @@ func (s *RelayService) relayWorkerSend(w http.ResponseWriter, r *http.Request) {
 
 type transportConfigPayload struct {
 	QuicDirectEnabled bool `json:"quic_direct_enabled"`
+	Configured        bool `json:"configured"`
 }
 
 func (s *RelayService) transportConfig(w http.ResponseWriter, r *http.Request) {
@@ -402,8 +417,10 @@ func (s *RelayService) transportConfig(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	switch r.Method {
 	case http.MethodGet:
+		enabled, configured := loadQuicDirectConfig(r.Context(), s.store)
 		_ = json.NewEncoder(w).Encode(transportConfigPayload{
-			QuicDirectEnabled: isQuicDirectEnabled(r.Context(), s.store),
+			QuicDirectEnabled: enabled,
+			Configured:        configured,
 		})
 	case http.MethodPost, http.MethodPut:
 		var req transportConfigPayload
@@ -428,6 +445,7 @@ func (s *RelayService) transportConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.NewEncoder(w).Encode(transportConfigPayload{
 			QuicDirectEnabled: enabled,
+			Configured:        true,
 		})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

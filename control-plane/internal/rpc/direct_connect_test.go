@@ -73,12 +73,31 @@ func TestDirectInfoSignalingAndTokenRedaction(t *testing.T) {
 		t.Fatalf("expected quic_enabled=true label")
 	}
 
-	// 3a. Before enabling QUIC direct online, POST /api/v1/direct/info must return available=false.
+	// 3a. By default (when unset in app_meta), QUIC direct / NAT hole punching is enabled.
 	sess, err := st.CreateSession(ctx, "default", "quic")
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(directInfoRequest{SessionID: sess.Summary.Id, WorkerID: "mac-worker-1", Capability: "browser"})
+	reqDefault := httptest.NewRequest(http.MethodPost, directInfoPath, bytes.NewReader(raw))
+	reqDefault.Host = "localhost"
+	recDefault := httptest.NewRecorder()
+	srv.Handler.ServeHTTP(recDefault, reqDefault)
+	if recDefault.Code != http.StatusOK {
+		t.Fatalf("expected 200 by default, got %d", recDefault.Code)
+	}
+	var defaultResp directInfoResponse
+	if err := json.Unmarshal(recDefault.Body.Bytes(), &defaultResp); err != nil {
+		t.Fatalf("decode default resp: %v", err)
+	}
+	if !defaultResp.Available || defaultResp.Direct == nil {
+		t.Fatalf("expected available=true when quic_direct_enabled defaults to true, got %+v", defaultResp)
+	}
+
+	// 3b. Explicitly disabling QUIC direct online returns available=false.
+	if err := st.SetMeta(ctx, transportQuicDirectMetaKey, "false"); err != nil {
+		t.Fatalf("disable quic_direct_enabled: %v", err)
+	}
 	reqDisabled := httptest.NewRequest(http.MethodPost, directInfoPath, bytes.NewReader(raw))
 	reqDisabled.Host = "localhost"
 	recDisabled := httptest.NewRecorder()
@@ -91,10 +110,10 @@ func TestDirectInfoSignalingAndTokenRedaction(t *testing.T) {
 		t.Fatalf("decode disabled resp: %v", err)
 	}
 	if disabledResp.Available {
-		t.Fatalf("expected available=false when quic_direct_enabled is default false")
+		t.Fatalf("expected available=false when quic_direct_enabled is set to false")
 	}
 
-	// 3b. After enabling QUIC direct online, POST /api/v1/direct/info returns direct info and workers list.
+	// 3c. Re-enabling QUIC direct online returns direct info and workers list.
 	if err := st.SetMeta(ctx, transportQuicDirectMetaKey, "true"); err != nil {
 		t.Fatalf("enable quic_direct_enabled: %v", err)
 	}
@@ -220,5 +239,15 @@ func TestDirectPunchCoordinatesWorkerNatPunch(t *testing.T) {
 		}
 	default:
 		t.Fatalf("worker did not receive nat_punch control message")
+	}
+
+	// Verify observed public IP fallback when client STUN fails (only private LAN addr reported).
+	augmented := augmentClientPublicAddr(func() *http.Request {
+		r := httptest.NewRequest(http.MethodPost, directPunchPath, nil)
+		r.Header.Set("Fly-Client-IP", "198.51.100.77")
+		return r
+	}(), []string{"192.168.1.9:60123"})
+	if len(augmented) != 2 || augmented[0] != "198.51.100.77:60123" || augmented[1] != "192.168.1.9:60123" {
+		t.Fatalf("expected observed public IP candidate first, got %+v", augmented)
 	}
 }

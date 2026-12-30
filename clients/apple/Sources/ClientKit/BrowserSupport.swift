@@ -71,4 +71,17 @@ enum BrowserGeometry {
             y: (point.y - r.minY) / r.height * page.height
         )
     }
+
+    /// Clamps view point into the drawn page rect so active drags and mouseUp releases outside
+    /// the viewport border never drop events or leave remote slider buttons stuck down.
+    static func clampedPagePoint(_ point: CGPoint, page: CGSize, in bounds: CGSize) -> CGPoint? {
+        let r = fit(page: page, in: bounds)
+        guard r.width > 0, r.height > 0 else { return nil }
+        let clampedX = min(max(point.x, r.minX), r.maxX)
+        let clampedY = min(max(point.y, r.minY), r.maxY)
+        return CGPoint(
+            x: (clampedX - r.minX) / r.width * page.width,
+            y: (clampedY - r.minY) / r.height * page.height
+        )
+    }
 }

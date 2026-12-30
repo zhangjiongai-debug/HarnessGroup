@@ -40,7 +40,7 @@ struct EndpointConnectionState {
     var workers: [WorkerNodeInfoDTO] = []
     var modelProfiles: [ModelProfileDTO] = []
     var mcpServers: [McpServerSpecDTO] = []
-    var quicDirectEnabled: Bool = false
+    var quicDirectEnabled: Bool = true
 
     var isConnected: Bool { client != nil }
 }
@@ -468,6 +468,7 @@ final class EndpointStore: ObservableObject {
     private var browserPrevInspector: (show: Bool, tab: InspectorTab)?
     private var browserStreamTask: Task<Void, Never>?
     private var activeQuicBrowser: QuicBrowserSession?
+    private var pendingPromotedQuicBrowser: QuicBrowserSession?
     private var browserInputQueue: [(sessionID: String, input: BrowserInputEventDTO)] = []
     private var browserInputDrainTask: Task<Void, Never>?
     private var browserStreamSessionID: String = ""
@@ -1210,22 +1211,45 @@ final class EndpointStore: ObservableObject {
     }
 
     func isQuicDirectEnabled(for endpointID: String) -> Bool {
-        endpointStates[endpointID]?.quicDirectEnabled ?? false
+        endpointStates[endpointID]?.quicDirectEnabled ?? true
     }
 
     func refreshTransportConfig(for endpointID: String) async {
         guard let client = client(for: endpointID) else { return }
+        let migrationKey = "transport.quicDirectDefaultV2.\(endpointID)"
         do {
-            let cfg = try await client.fetchTransportConfig()
+            var cfg = try await client.fetchTransportConfig()
+            // One-time online migration for legacy v0.1.87 control planes where `configured`
+            // is nil and `quic_direct_enabled` was only false due to the old unset default.
+            if cfg.configured == nil,
+               !cfg.quicDirectEnabled,
+               !UserDefaults.standard.bool(forKey: migrationKey)
+            {
+                UserDefaults.standard.set(true, forKey: migrationKey)
+                if let migrated = try? await client.updateTransportConfig(quicDirectEnabled: true) {
+                    cfg = migrated
+                }
+            } else {
+                UserDefaults.standard.set(true, forKey: migrationKey)
+            }
             guard self.client(for: endpointID) === client else { return }
             updateEndpointState(endpointID) { $0.quicDirectEnabled = cfg.quicDirectEnabled }
+            if cfg.quicDirectEnabled,
+               endpointID == selectedEndpointID,
+               browserStreamTask != nil,
+               activeQuicBrowser == nil,
+               !selectedSessionID.isEmpty
+            {
+                startBrowserStream(sessionID: selectedSessionID)
+            }
         } catch {
-            // Older control planes without /api/v1/transport/config remain in relay-only mode (false).
+            // Older control planes without /api/v1/transport/config still support /api/v1/direct/info fallback.
         }
     }
 
     func setQuicDirectEnabled(_ enabled: Bool, for endpointID: String) async throws {
         guard let client = client(for: endpointID) else { throw URLError(.notConnectedToInternet) }
+        UserDefaults.standard.set(true, forKey: "transport.quicDirectDefaultV2.\(endpointID)")
         let previous = isQuicDirectEnabled(for: endpointID)
         updateEndpointState(endpointID) { $0.quicDirectEnabled = enabled }
         do {
@@ -3370,6 +3394,23 @@ final class EndpointStore: ObservableObject {
     }
 }
 
+private final class ManagedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var flag = false
+
+    var isSet: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return flag
+    }
+
+    func set() {
+        lock.lock()
+        flag = true
+        lock.unlock()
+    }
+}
+
 extension EndpointStore {
     // MARK: - Remote Browser Lifecycle, Live Stream & Floating Intervention (X03 / X04)
 
@@ -3528,85 +3569,181 @@ extension EndpointStore {
         }
     }
 
+    private func resolvePreferredBrowserWorkerID() -> String {
+        if let wid = browserState?.workerId, !wid.isEmpty {
+            return wid
+        }
+        return targetWorkerID
+    }
+
+    private static func dialDirectBrowserSession(
+        client: HarnessConnectClient,
+        sessionID: String,
+        preferredWorker: String
+    ) async throws -> QuicBrowserSession {
+        let startedAt = Date()
+        let prepared = try await NatPunchCoordinator.prepare(
+            client: client,
+            sessionID: sessionID,
+            workerID: preferredWorker,
+            capability: "browser"
+        )
+        let quicSession = try await QuicBrowserSession.open(
+            info: prepared.info,
+            sessionID: sessionID,
+            localPort: prepared.localPort,
+            natPunched: prepared.natPunched
+        )
+        let elapsedMs = Int(Date().timeIntervalSince(startedAt) * 1000)
+        ClientDiag.log("browser_direct_connected", fields: [
+            "session_id": sessionID,
+            "worker_id": quicSession.workerId,
+            "nat_punched": quicSession.isNatPunched,
+            "candidate_count": prepared.info.addrs.count,
+            "duration_ms": elapsedMs,
+        ])
+        return quicSession
+    }
+
     private func startBrowserStream(sessionID: String) {
         stopBrowserStream()
         guard let client = activeClient, !sessionID.isEmpty else { return }
         browserStreamSessionID = sessionID
         let revision = selectionRevision
-        let preferredWorker = targetWorkerID
         browserStreamTask = Task {
             var failures = 0
             while !Task.isCancelled {
                 guard selectionRevision == revision, selectedSessionID == sessionID, client === activeClient else { return }
 
-                // Scenario 1: Prefer NAT hole-punched / QUIC direct stream when enabled online on the Control Plane.
-                if isQuicDirectEnabled(for: selectedEndpointID),
-                   let prepared = try? await NatPunchCoordinator.prepare(
-                       client: client,
-                       sessionID: sessionID,
-                       workerID: preferredWorker,
-                       capability: "browser"
-                   )
-                {
-                    if let quicSession = try? await QuicBrowserSession.open(
-                        info: prepared.info,
-                        sessionID: sessionID,
-                        localPort: prepared.localPort,
-                        natPunched: prepared.natPunched
-                    ) {
-                        guard !Task.isCancelled, selectionRevision == revision, selectedSessionID == sessionID else {
-                            quicSession.close()
-                            return
-                        }
-                        activeQuicBrowser = quicSession
-                        browserTransportMode = quicSession.isNatPunched ? "NAT 打洞直连" : "QUIC 直连"
-                        do {
-                            for try await ev in quicSession.events(sessionID: sessionID) {
-                                if Task.isCancelled {
-                                    quicSession.close()
-                                    return
-                                }
-                                failures = 0
-                                if let st = ev.state {
-                                    applyBrowserState(st, activateIfActive: false)
-                                }
-                                if let jpeg = ev.jpegFrame, !jpeg.isEmpty {
-                                    let w = ev.frameWidth > 0 ? ev.frameWidth : (browserState?.viewportWidth ?? 1280)
-                                    let h = ev.frameHeight > 0 ? ev.frameHeight : (browserState?.viewportHeight ?? 860)
-                                    browserFrames.update(jpegData: jpeg, width: w, height: h, seq: ev.frameSeq)
-                                }
-                            }
-                        } catch {
-                            if Task.isCancelled || RunStreamSupport.isCancellation(error) {
-                                quicSession.close()
-                                return
-                            }
-                        }
-                        quicSession.close()
-                        if activeQuicBrowser === quicSession {
-                            activeQuicBrowser = nil
-                        }
-                        if Task.isCancelled || selectionRevision != revision || selectedSessionID != sessionID { return }
+                // Scenario 1: Prefer NAT hole-punched / QUIC direct P2P stream (or consume an already-promoted background session).
+                var directSession: QuicBrowserSession?
+                if let promoted = pendingPromotedQuicBrowser {
+                    pendingPromotedQuicBrowser = nil
+                    directSession = promoted
+                } else if isQuicDirectEnabled(for: selectedEndpointID) {
+                    let preferredWorker = resolvePreferredBrowserWorkerID()
+                    do {
+                        directSession = try await Self.dialDirectBrowserSession(
+                            client: client,
+                            sessionID: sessionID,
+                            preferredWorker: preferredWorker
+                        )
+                    } catch {
+                        if Task.isCancelled { return }
+                        var diagFields = ClientDiag.errorFields(error)
+                        diagFields["session_id"] = sessionID
+                        diagFields["preferred_worker_id"] = preferredWorker
+                        ClientDiag.log("browser_direct_fallback", fields: diagFields)
                     }
                 }
 
-                // Automatic fallback: Control Plane relay SubscribeBrowser.
-                browserTransportMode = "Control 中转"
-                do {
-                    for try await ev in client.subscribeBrowser(sessionID: sessionID) {
-                        if Task.isCancelled { return }
-                        failures = 0
-                        if let st = ev.state {
-                            applyBrowserState(st, activateIfActive: false)
+                if let quicSession = directSession {
+                    guard !Task.isCancelled, selectionRevision == revision, selectedSessionID == sessionID else {
+                        quicSession.close()
+                        return
+                    }
+                    activeQuicBrowser = quicSession
+                    browserTransportMode = quicSession.isNatPunched ? "NAT 打洞直连" : "QUIC 直连"
+                    do {
+                        for try await ev in quicSession.events(sessionID: sessionID) {
+                            if Task.isCancelled {
+                                quicSession.close()
+                                return
+                            }
+                            failures = 0
+                            if let st = ev.state {
+                                applyBrowserState(st, activateIfActive: false)
+                            }
+                            if let jpeg = ev.jpegFrame, !jpeg.isEmpty {
+                                let w = ev.frameWidth > 0 ? ev.frameWidth : (browserState?.viewportWidth ?? 1280)
+                                let h = ev.frameHeight > 0 ? ev.frameHeight : (browserState?.viewportHeight ?? 860)
+                                browserFrames.update(jpegData: jpeg, width: w, height: h, seq: ev.frameSeq)
+                            }
                         }
-                        if let jpeg = ev.jpegFrame, !jpeg.isEmpty {
-                            let w = ev.frameWidth > 0 ? ev.frameWidth : (browserState?.viewportWidth ?? 1280)
-                            let h = ev.frameHeight > 0 ? ev.frameHeight : (browserState?.viewportHeight ?? 860)
-                            browserFrames.update(jpegData: jpeg, width: w, height: h, seq: ev.frameSeq)
+                    } catch {
+                        if Task.isCancelled || RunStreamSupport.isCancellation(error) {
+                            quicSession.close()
+                            return
                         }
                     }
-                } catch {
-                    if Task.isCancelled || RunStreamSupport.isCancellation(error) { return }
+                    quicSession.close()
+                    if activeQuicBrowser === quicSession {
+                        activeQuicBrowser = nil
+                    }
+                    if Task.isCancelled || selectionRevision != revision || selectedSessionID != sessionID { return }
+                }
+
+                // Automatic fallback: Control Plane relay SubscribeBrowser, with non-blocking
+                // background NAT hole-punch retries so transient startup races auto-upgrade to P2P.
+                browserTransportMode = "Control 中转"
+                let relayAbortFlag = ManagedFlag()
+                let relayTask = Task<Error?, Never> { @MainActor in
+                    do {
+                        for try await ev in client.subscribeBrowser(sessionID: sessionID) {
+                            if Task.isCancelled { return nil }
+                            failures = 0
+                            if let st = ev.state {
+                                self.applyBrowserState(st, activateIfActive: false)
+                            }
+                            if let jpeg = ev.jpegFrame, !jpeg.isEmpty {
+                                let w = ev.frameWidth > 0 ? ev.frameWidth : (self.browserState?.viewportWidth ?? 1280)
+                                let h = ev.frameHeight > 0 ? ev.frameHeight : (self.browserState?.viewportHeight ?? 860)
+                                self.browserFrames.update(jpegData: jpeg, width: w, height: h, seq: ev.frameSeq)
+                            }
+                        }
+                        return nil
+                    } catch {
+                        return error
+                    }
+                }
+
+                var upgradeTask: Task<Void, Never>?
+                if isQuicDirectEnabled(for: selectedEndpointID) {
+                    let endpointID = selectedEndpointID
+                    upgradeTask = Task { @MainActor in
+                        let delays: [UInt64] = [1_500_000_000, 3_500_000_000, 7_000_000_000, 15_000_000_000]
+                        for delayNs in delays {
+                            try? await Task.sleep(nanoseconds: delayNs)
+                            if Task.isCancelled || relayAbortFlag.isSet { return }
+                            guard self.selectionRevision == revision,
+                                  self.selectedSessionID == sessionID,
+                                  self.activeClient === client,
+                                  self.isQuicDirectEnabled(for: endpointID)
+                            else { return }
+                            let workerHint = self.resolvePreferredBrowserWorkerID()
+                            if let promoted = try? await Self.dialDirectBrowserSession(
+                                client: client,
+                                sessionID: sessionID,
+                                preferredWorker: workerHint
+                            ) {
+                                if Task.isCancelled || relayAbortFlag.isSet {
+                                    promoted.close()
+                                    return
+                                }
+                                self.pendingPromotedQuicBrowser = promoted
+                                relayAbortFlag.set()
+                                relayTask.cancel()
+                                return
+                            }
+                        }
+                    }
+                }
+
+                let relayErr = await relayTask.value
+                relayAbortFlag.set()
+                upgradeTask?.cancel()
+
+                if Task.isCancelled {
+                    pendingPromotedQuicBrowser?.close()
+                    pendingPromotedQuicBrowser = nil
+                    return
+                }
+                if pendingPromotedQuicBrowser != nil {
+                    // Seamlessly loop around and switch immediately onto the promoted P2P QUIC session.
+                    continue
+                }
+                if let relayErr {
+                    if RunStreamSupport.isCancellation(relayErr) { return }
                     failures += 1
                 }
                 let delay = RunStreamSupport.reconnectDelay(consecutiveFailures: failures)
@@ -3618,6 +3755,8 @@ extension EndpointStore {
     private func stopBrowserStream() {
         browserStreamTask?.cancel()
         browserStreamTask = nil
+        pendingPromotedQuicBrowser?.close()
+        pendingPromotedQuicBrowser = nil
         activeQuicBrowser?.close()
         activeQuicBrowser = nil
         browserInputQueue.removeAll()
@@ -3664,9 +3803,11 @@ extension EndpointStore {
     func sendBrowserInput(_ input: BrowserInputEventDTO) {
         guard activeClient != nil, !selectedSessionID.isEmpty else { return }
         let sid = selectedSessionID
-        // Coalesce consecutive hover mouseMoved events; for active drags (non-empty button),
-        // preserve intermediate waypoints (~35px spacing, up to 4 queued) so high-RTT relays
-        // still deliver a smooth drag path while keeping press/release/key strictly ordered.
+        // Coalesce consecutive hover mouseMoved events; for active drags (non-empty button):
+        // - Over P2P QUIC direct (`activeQuicBrowser != nil`), preserve real 60Hz drag samples
+        //   faithfully (only coalescing sub-pixel <1px duplicates or extreme >24 queue buildup).
+        // - Over high-RTT unary HTTP Control relay fallback, coalesce intermediate moves (~28px, up to 6).
+        let usingDirectQuic = (activeQuicBrowser != nil)
         if input.kind == .mouseMoved,
            let last = browserInputQueue.last,
            last.sessionID == sid,
@@ -3684,7 +3825,9 @@ extension EndpointStore {
                         break
                     }
                 }
-                if dist < 35 || trailingDragMoves >= 4 {
+                let minDist: Double = usingDirectQuic ? 1.0 : 28.0
+                let maxQueuedMoves: Int = usingDirectQuic ? 24 : 6
+                if dist < minDist || trailingDragMoves >= maxQueuedMoves {
                     browserInputQueue[browserInputQueue.count - 1] = (sid, input)
                 } else {
                     browserInputQueue.append((sid, input))

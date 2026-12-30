@@ -12,10 +12,11 @@ enum StunCodec {
     static let punchMagic = Data("HGPUNCH1".utf8)
 
     static let defaultServers: [(String, UInt16)] = [
+        ("stun.miwifi.com", 3478),
+        ("stun.qq.com", 3478),
+        ("stun.chat.bilibili.com", 3478),
         ("stun.cloudflare.com", 3478),
         ("stun.l.google.com", 19302),
-        ("stun1.l.google.com", 19302),
-        ("stun.miwifi.com", 3478),
     ]
 
     static func randomTransactionID() -> Data {
@@ -223,7 +224,7 @@ final class NatPunchCoordinator: @unchecked Sendable {
             }.value
         }
 
-        let usedPunch = (resp.natPunched == true) && !probe.reflexiveAddr.isEmpty
+        let usedPunch = (resp.natPunched == true)
         return PreparedDirectConnection(
             info: direct,
             localPort: probe.localPort,
@@ -292,26 +293,66 @@ final class NatPunchCoordinator: @unchecked Sendable {
         )
     }
 
+    private static func resolveAllServersConcurrently(
+        servers: [(String, UInt16)],
+        timeoutSeconds: Double = 0.45
+    ) -> [sockaddr_in] {
+        let lock = NSLock()
+        var resolved: [sockaddr_in] = []
+        var seenIPs: Set<UInt32> = []
+        let group = DispatchGroup()
+        for (host, port) in servers {
+            group.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                defer { group.leave() }
+                guard let addr = resolveIPv4(host: host, port: port) else { return }
+                lock.lock()
+                if seenIPs.insert(addr.sin_addr.s_addr).inserted {
+                    resolved.append(addr)
+                }
+                lock.unlock()
+            }
+        }
+        _ = group.wait(timeout: .now() + timeoutSeconds)
+        lock.lock()
+        let snapshot = resolved
+        lock.unlock()
+        return snapshot
+    }
+
     private static func discoverStunReflexive(fd: Int32, timeoutMs: Int32) -> String? {
+        let destinations = resolveAllServersConcurrently(servers: StunCodec.defaultServers)
+        guard !destinations.isEmpty else { return nil }
+
         var pendingTx: Set<Data> = []
-        for (host, port) in StunCodec.defaultServers {
-            guard let dest = resolveIPv4(host: host, port: port) else { continue }
+        var sentPackets: [(sockaddr_in, Data)] = []
+        for dest in destinations {
             let txID = StunCodec.randomTransactionID()
             let req = StunCodec.buildBindingRequest(transactionID: txID)
             if sendUDP(fd: fd, data: req, to: dest) {
                 pendingTx.insert(txID)
+                sentPackets.append((dest, req))
             }
-            if pendingTx.count >= 3 { break }
         }
         guard !pendingTx.isEmpty else { return nil }
 
-        let deadline = Date().addingTimeInterval(Double(timeoutMs) / 1000.0)
+        let start = Date()
+        let deadline = start.addingTimeInterval(Double(timeoutMs) / 1000.0)
+        var retransmitted = false
         var recvBuf = [UInt8](repeating: 0, count: 1500)
         while Date() < deadline {
-            let remainingMs = max(1, Int32(deadline.timeIntervalSinceNow * 1000))
+            if !retransmitted, Date().timeIntervalSince(start) >= 0.25 {
+                retransmitted = true
+                for (dest, req) in sentPackets {
+                    _ = sendUDP(fd: fd, data: req, to: dest)
+                }
+            }
+            let remainingToDeadlineMs = Int32(deadline.timeIntervalSinceNow * 1000)
+            let waitMs = retransmitted ? max(1, remainingToDeadlineMs) : min(max(1, remainingToDeadlineMs), 250)
             var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-            let ready = Darwin.poll(&pfd, 1, remainingMs)
-            if ready <= 0 { break }
+            let ready = Darwin.poll(&pfd, 1, waitMs)
+            if ready < 0 { break }
+            if ready == 0 { continue }
             if (pfd.revents & Int16(POLLIN)) != 0 {
                 let n = Darwin.recv(fd, &recvBuf, recvBuf.count, 0)
                 if n >= 20 {
@@ -327,20 +368,37 @@ final class NatPunchCoordinator: @unchecked Sendable {
     }
 
     private static func sendPunchBurst(fd: Int32, targetAddrs: [String]) {
-        var resolved: [sockaddr_in] = []
+        var publicTargets: [(String, UInt16)] = []
+        var privateTargets: [(String, UInt16)] = []
         for raw in targetAddrs {
-            guard let (host, port) = splitIPv4HostPort(raw),
-                  let dest = resolveIPv4(host: host, port: port) else { continue }
-            resolved.append(dest)
+            guard let (host, port) = splitIPv4HostPort(raw) else { continue }
+            let h = host.lowercased()
+            if h == "localhost" || h == "::1" || h.hasPrefix("127.") {
+                continue
+            }
+            if StunCodec.isPrivateOrLoopbackHost(host) {
+                privateTargets.append((host, port))
+            } else {
+                publicTargets.append((host, port))
+            }
+        }
+        let chosen = publicTargets.isEmpty ? privateTargets : publicTargets
+        guard !chosen.isEmpty else { return }
+
+        var resolved: [sockaddr_in] = []
+        for (host, port) in chosen {
+            if let dest = resolveIPv4(host: host, port: port) {
+                resolved.append(dest)
+            }
         }
         guard !resolved.isEmpty else { return }
         let pkt = StunCodec.buildPunchPacket()
-        for round in 0..<3 {
+        for round in 0..<4 {
             for dest in resolved {
                 _ = sendUDP(fd: fd, data: pkt, to: dest)
             }
-            if round < 2 {
-                usleep(25_000) // 25ms spacing between punch datagrams
+            if round < 3 {
+                usleep(20_000) // 20ms spacing between punch datagrams
             }
         }
     }

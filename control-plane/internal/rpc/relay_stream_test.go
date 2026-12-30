@@ -371,12 +371,12 @@ func TestTransportConfigPersistenceAndBroadcast(t *testing.T) {
 		return out.QuicDirectEnabled
 	}
 
-	// 1. Default is false.
-	if getCfg() {
-		t.Fatalf("expected default quic_direct_enabled=false")
+	// 1. Default is true (NAT hole punching / QUIC direct enabled out of the box).
+	if !getCfg() {
+		t.Fatalf("expected default quic_direct_enabled=true")
 	}
 
-	// 2. Worker connects to relay stream and receives initial keepalive + initial quic_config(false).
+	// 2. Worker connects to relay stream and receives initial keepalive + initial quic_config(true).
 	workerCtx, workerCancel := context.WithCancel(ctx)
 	defer workerCancel()
 	workerReq, _ := http.NewRequestWithContext(workerCtx, http.MethodPost, ts.URL+relayWorkerStreamPath, nil)
@@ -413,30 +413,30 @@ func TestTransportConfigPersistenceAndBroadcast(t *testing.T) {
 		}
 	}
 
-	if got := readQuicConfigFrame(); got {
-		t.Fatalf("expected initial quic_config=false, got true")
-	}
-
-	// 3. Toggle ON -> persisted in SQLite app_meta and broadcast live to connected worker.
-	if !setCfg(true) {
-		t.Fatalf("expected POST response quic_direct_enabled=true")
-	}
 	if got := readQuicConfigFrame(); !got {
-		t.Fatalf("expected broadcast quic_config=true, got false")
-	}
-	if !getCfg() {
-		t.Fatalf("expected GET transport config to return persisted true")
-	}
-	rawMeta, err := st.GetMeta(ctx, transportQuicDirectMetaKey)
-	if err != nil || rawMeta != "true" {
-		t.Fatalf("expected app_meta[%q]=true, got %q err=%v", transportQuicDirectMetaKey, rawMeta, err)
+		t.Fatalf("expected initial quic_config=true, got false")
 	}
 
-	// 4. Toggle OFF -> broadcast false live.
+	// 3. Toggle OFF -> persisted in SQLite app_meta and broadcast false live to connected worker.
 	if setCfg(false) {
 		t.Fatalf("expected POST response quic_direct_enabled=false")
 	}
 	if got := readQuicConfigFrame(); got {
 		t.Fatalf("expected broadcast quic_config=false, got true")
+	}
+	if getCfg() {
+		t.Fatalf("expected GET transport config to return persisted false")
+	}
+	rawMeta, err := st.GetMeta(ctx, transportQuicDirectMetaKey)
+	if err != nil || rawMeta != "false" {
+		t.Fatalf("expected app_meta[%q]=false, got %q err=%v", transportQuicDirectMetaKey, rawMeta, err)
+	}
+
+	// 4. Toggle ON -> broadcast true live.
+	if !setCfg(true) {
+		t.Fatalf("expected POST response quic_direct_enabled=true")
+	}
+	if got := readQuicConfigFrame(); !got {
+		t.Fatalf("expected broadcast quic_config=true, got false")
 	}
 }

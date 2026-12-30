@@ -96,7 +96,7 @@ final class DirectToolsManager: ObservableObject {
         worker: RelayWorkerInfoDTO,
         client: HarnessConnectClient,
         sessionID: String,
-        quicDirectEnabled: Bool = false
+        quicDirectEnabled: Bool = true
     ) async {
         forwardError = nil
         guard !sessionID.isEmpty else {
@@ -195,7 +195,7 @@ final class DirectToolsManager: ObservableObject {
         worker: RelayWorkerInfoDTO,
         client: HarnessConnectClient,
         sessionID: String,
-        quicDirectEnabled: Bool = false
+        quicDirectEnabled: Bool = true
     ) async {
         ptyError = nil
         disconnectPty()

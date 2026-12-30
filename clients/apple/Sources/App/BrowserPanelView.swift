@@ -1,13 +1,29 @@
 import AppKit
+import ImageIO
 import SwiftUI
 
-/// Decodes JPEG payloads off the main thread and coalesces superseded frames.
+/// Eagerly decompresses JPEG payloads into ready-to-render bitmaps off the main thread
+/// and coalesces superseded frames so main-thread drawing never blocks mouseDragged input.
 private final class BrowserFrameDecoder: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.harnessgroup.browser.jpegdecode", qos: .userInteractive)
     private let lock = NSLock()
     private var pending: (data: Data, width: Double, height: Double, seq: UInt64, generation: UInt64)?
     private var decoding = false
     private var generation: UInt64 = 0
+
+    private static let decodeOptions: CFDictionary = [
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceShouldAllowFloat: false,
+    ] as CFDictionary
+
+    private static func decodeBitmap(_ data: Data) -> NSImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let cgImage = CGImageSourceCreateImageAtIndex(source, 0, decodeOptions)
+        else {
+            return NSImage(data: data)
+        }
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+    }
 
     func enqueue(
         jpegData: Data,
@@ -53,7 +69,7 @@ private final class BrowserFrameDecoder: @unchecked Sendable {
                 let currentGen = self.generation
                 self.lock.unlock()
                 if next.generation != currentGen { continue }
-                let decoded = NSImage(data: next.data)
+                let decoded = Self.decodeBitmap(next.data)
                 onDecoded(decoded, next.width, next.height, next.seq, next.generation)
             }
         }
@@ -329,8 +345,11 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
     var onInput: ((BrowserInputEventDTO) -> Void)?
     private var marked = NSMutableAttributedString()
     private var lastDragSentAt: TimeInterval = 0
+    private var lastHoverSentAt: TimeInterval = 0
     private var lastDragPoint: CGPoint?
     private var activeDragButton: String?
+    private var pendingDragFlush: DispatchWorkItem?
+    private var hoverTrackingArea: NSTrackingArea?
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { interactive }
@@ -338,6 +357,21 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
     override var mouseDownCanMoveWindow: Bool { !interactive }
 
     var pageRect: CGRect { BrowserGeometry.fit(page: pageSize, in: bounds.size) }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let existing = hoverTrackingArea {
+            removeTrackingArea(existing)
+        }
+        let area = NSTrackingArea(
+            rect: .zero,
+            options: [.mouseMoved, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        hoverTrackingArea = area
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         NSColor.windowBackgroundColor.setFill()
@@ -359,7 +393,7 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
             operation: .copy,
             fraction: 1,
             respectFlipped: true,
-            hints: [.interpolation: NSImageInterpolation.high]
+            hints: [.interpolation: activeDragButton != nil ? NSImageInterpolation.medium : NSImageInterpolation.high]
         )
         if interactive {
             NSColor.systemOrange.setStroke()
@@ -369,8 +403,12 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
         }
     }
 
-    private func pagePoint(_ event: NSEvent) -> CGPoint? {
-        BrowserGeometry.pagePoint(convert(event.locationInWindow, from: nil), page: pageSize, in: bounds.size)
+    private func pagePoint(_ event: NSEvent, clampToPage: Bool = false) -> CGPoint? {
+        let pt = convert(event.locationInWindow, from: nil)
+        if clampToPage {
+            return BrowserGeometry.clampedPagePoint(pt, page: pageSize, in: bounds.size)
+        }
+        return BrowserGeometry.pagePoint(pt, page: pageSize, in: bounds.size)
     }
 
     private func modifiers(_ event: NSEvent) -> Int32 {
@@ -382,67 +420,166 @@ final class RemoteBrowserCanvasView: NSView, NSTextInputClient {
         return m
     }
 
-    private func sendMouse(_ kind: BrowserInputKindDTO, _ event: NSEvent, button: String = "left") {
-        guard interactive, let onInput, let p = pagePoint(event) else { return }
+    private static func quantizeCoord(_ v: CGFloat) -> Double {
+        (Double(v) * 2.0).rounded() / 2.0
+    }
+
+    private func emitMousePoint(
+        _ kind: BrowserInputKindDTO,
+        point: CGPoint,
+        button: String = "left",
+        clickCount: Int32 = 1,
+        modifiers: Int32 = 0
+    ) {
+        guard interactive, let onInput else { return }
         onInput(BrowserInputEventDTO(
             kind: kind,
-            x: Double(p.x),
-            y: Double(p.y),
+            x: Self.quantizeCoord(point.x),
+            y: Self.quantizeCoord(point.y),
             button: button,
-            clickCount: Int32(max(event.clickCount, 1)),
-            modifiers: modifiers(event)
+            clickCount: max(clickCount, 1),
+            modifiers: modifiers
         ))
     }
 
+    private func cancelPendingDragFlush() {
+        pendingDragFlush?.cancel()
+        pendingDragFlush = nil
+    }
+
     private func flushDragEndIfNeeded(_ event: NSEvent, button: String) {
+        cancelPendingDragFlush()
         guard activeDragButton == button else { return }
-        if let p = pagePoint(event), let prev = lastDragPoint,
-           hypot(p.x - prev.x, p.y - prev.y) > 1 {
-            sendMouse(.mouseMoved, event, button: button)
+        if let p = pagePoint(event, clampToPage: true) {
+            if let prev = lastDragPoint {
+                if hypot(p.x - prev.x, p.y - prev.y) > 0.5 {
+                    emitMousePoint(.mouseMoved, point: p, button: button, modifiers: modifiers(event))
+                }
+            } else {
+                emitMousePoint(.mouseMoved, point: p, button: button, modifiers: modifiers(event))
+            }
         }
         activeDragButton = nil
         lastDragPoint = nil
     }
 
+    private func handleDragMove(_ event: NSEvent, button: String) {
+        guard interactive, activeDragButton == button, let p = pagePoint(event, clampToPage: true) else { return }
+        let mods = modifiers(event)
+        let now = ProcessInfo.processInfo.systemUptime
+        let elapsed = now - lastDragSentAt
+        if elapsed >= 0.016 {
+            cancelPendingDragFlush()
+            lastDragSentAt = now
+            lastDragPoint = p
+            emitMousePoint(.mouseMoved, point: p, button: button, modifiers: mods)
+            return
+        }
+        // Schedule trailing flush so pausing the hand at the target position before mouseUp
+        // always delivers the exact resting coordinate within 16ms.
+        cancelPendingDragFlush()
+        let remaining = max(0.004, 0.016 - elapsed)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.interactive, self.activeDragButton == button else { return }
+            self.pendingDragFlush = nil
+            self.lastDragSentAt = ProcessInfo.processInfo.systemUptime
+            self.lastDragPoint = p
+            self.emitMousePoint(.mouseMoved, point: p, button: button, modifiers: mods)
+        }
+        pendingDragFlush = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        guard interactive, activeDragButton == nil, let p = pagePoint(event, clampToPage: false) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastHoverSentAt >= 0.032 else { return }
+        lastHoverSentAt = now
+        emitMousePoint(.mouseMoved, point: p, button: "", modifiers: modifiers(event))
+    }
+
     override func mouseDown(with event: NSEvent) {
-        if interactive { window?.makeFirstResponder(self) }
+        if interactive {
+            if let panel = window as? BrowserFloatingPanel, panel.acceptsKey, !panel.isKeyWindow {
+                panel.makeKey()
+            }
+            window?.makeFirstResponder(self)
+        }
+        cancelPendingDragFlush()
+        guard interactive, let p = pagePoint(event, clampToPage: false) else {
+            activeDragButton = nil
+            lastDragPoint = nil
+            return
+        }
         lastDragSentAt = 0
         activeDragButton = "left"
-        lastDragPoint = pagePoint(event)
-        sendMouse(.mousePressed, event)
+        lastDragPoint = p
+        emitMousePoint(
+            .mousePressed,
+            point: p,
+            button: "left",
+            clickCount: Int32(max(event.clickCount, 1)),
+            modifiers: modifiers(event)
+        )
     }
 
     override func mouseUp(with event: NSEvent) {
+        let wasDragging = (activeDragButton == "left")
         flushDragEndIfNeeded(event, button: "left")
-        sendMouse(.mouseReleased, event)
+        guard interactive, let p = pagePoint(event, clampToPage: wasDragging) else { return }
+        emitMousePoint(
+            .mouseReleased,
+            point: p,
+            button: "left",
+            clickCount: Int32(max(event.clickCount, 1)),
+            modifiers: modifiers(event)
+        )
     }
 
     override func mouseDragged(with event: NSEvent) {
-        let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastDragSentAt >= 0.016 else { return }
-        lastDragSentAt = now
-        lastDragPoint = pagePoint(event)
-        sendMouse(.mouseMoved, event, button: "left")
+        handleDragMove(event, button: "left")
     }
 
     override func rightMouseDown(with event: NSEvent) {
+        if interactive {
+            if let panel = window as? BrowserFloatingPanel, panel.acceptsKey, !panel.isKeyWindow {
+                panel.makeKey()
+            }
+            window?.makeFirstResponder(self)
+        }
+        cancelPendingDragFlush()
+        guard interactive, let p = pagePoint(event, clampToPage: false) else {
+            activeDragButton = nil
+            lastDragPoint = nil
+            return
+        }
         lastDragSentAt = 0
         activeDragButton = "right"
-        lastDragPoint = pagePoint(event)
-        sendMouse(.mousePressed, event, button: "right")
+        lastDragPoint = p
+        emitMousePoint(
+            .mousePressed,
+            point: p,
+            button: "right",
+            clickCount: Int32(max(event.clickCount, 1)),
+            modifiers: modifiers(event)
+        )
     }
 
     override func rightMouseDragged(with event: NSEvent) {
-        let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastDragSentAt >= 0.016 else { return }
-        lastDragSentAt = now
-        lastDragPoint = pagePoint(event)
-        sendMouse(.mouseMoved, event, button: "right")
+        handleDragMove(event, button: "right")
     }
 
     override func rightMouseUp(with event: NSEvent) {
+        let wasDragging = (activeDragButton == "right")
         flushDragEndIfNeeded(event, button: "right")
-        sendMouse(.mouseReleased, event, button: "right")
+        guard interactive, let p = pagePoint(event, clampToPage: wasDragging) else { return }
+        emitMousePoint(
+            .mouseReleased,
+            point: p,
+            button: "right",
+            clickCount: Int32(max(event.clickCount, 1)),
+            modifiers: modifiers(event)
+        )
     }
 
     override func scrollWheel(with event: NSEvent) {

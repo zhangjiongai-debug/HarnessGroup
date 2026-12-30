@@ -1830,8 +1830,8 @@ extension ClientKitTestRunner {
     }
 
     static func testRelayStreamAndQuicDefaultDisabled() throws {
-        // 1. QUIC direct must remain preserved in code but disabled by default.
-        precondition(!QuicDirectConfig.enabled, "QUIC direct must default to disabled")
+        // 1. NAT hole-punched QUIC direct P2P must be enabled by default (with automatic Control relay fallback).
+        precondition(QuicDirectConfig.enabled, "QUIC direct / NAT hole punching must default to enabled")
 
         // 2. RelayWorkersResponseDTO decoding.
         let workersJSON = """
@@ -2078,10 +2078,28 @@ extension ClientKitTestRunner {
         precondition(StunCodec.isPrivateOrLoopbackHost("172.16.0.1"))
         precondition(!StunCodec.isPrivateOrLoopbackHost("203.0.113.42"))
 
-        // 5. DirectInfoResponseDTO decoding with nat_punched = true.
+        // 5. DirectInfoResponseDTO decoding with nat_punched = true and default QUIC direct enabled.
+        precondition(QuicDirectConfig.enabled == true)
+        precondition(StunCodec.defaultServers.contains(where: { $0.0 == "stun.miwifi.com" }))
+        precondition(StunCodec.defaultServers.contains(where: { $0.0 == "stun.qq.com" }))
         let respJSON = #"{"available":true,"nat_punched":true,"direct":{"worker_id":"w-1","hostname":"vm","os":"linux","arch":"amd64","addrs":["203.0.113.42:55123"],"cert_sha256":"abc","token":"tok","session_id":"s-1","alpn":"harness-quic/1"}}"#
         let decoded = try JSONDecoder().decode(DirectInfoResponseDTO.self, from: Data(respJSON.utf8))
         precondition(decoded.available && decoded.natPunched == true && decoded.direct?.addrs == ["203.0.113.42:55123"])
+
+        // 6. TransportConfigDTO optional configured field decoding (legacy v0.1.87 vs v0.1.88+).
+        let legacyCfg = try JSONDecoder().decode(TransportConfigDTO.self, from: Data(#"{"quic_direct_enabled":false}"#.utf8))
+        precondition(!legacyCfg.quicDirectEnabled && legacyCfg.configured == nil)
+        let modernCfg = try JSONDecoder().decode(TransportConfigDTO.self, from: Data(#"{"quic_direct_enabled":true,"configured":false}"#.utf8))
+        precondition(modernCfg.quicDirectEnabled && modernCfg.configured == false)
+
+        // 7. BrowserGeometry.clampedPagePoint clamps out-of-bounds drag/release coordinates to page edges.
+        let page = CGSize(width: 1280, height: 860)
+        let bounds = CGSize(width: 640, height: 500) // fitted pageRect is (0, 0, 640, 430)
+        precondition(BrowserGeometry.pagePoint(CGPoint(x: 700, y: 460), page: page, in: bounds) == nil)
+        let clamped = BrowserGeometry.clampedPagePoint(CGPoint(x: 700, y: 460), page: page, in: bounds)
+        precondition(clamped == CGPoint(x: 1280, y: 860), "Expected clamped corner (1280, 860), got \(String(describing: clamped))")
+        let clampedNeg = BrowserGeometry.clampedPagePoint(CGPoint(x: -30, y: -10), page: page, in: bounds)
+        precondition(clampedNeg == CGPoint(x: 0, y: 0), "Expected clamped origin (0, 0), got \(String(describing: clampedNeg))")
         print("NAT punch STUN codec & DTO tests passed!")
     }
 }

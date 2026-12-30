@@ -1,12 +1,14 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::IoSliceMut;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket as StdUdpSocket};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as AnyhowContext, Result};
+use futures_util::future::join_all;
 use quinn::udp::{RecvMeta, Transmit};
 use quinn::{AsyncUdpSocket, Runtime, TokioRuntime, UdpPoller};
 use tokio::sync::oneshot;
@@ -25,10 +27,11 @@ const STUN_ATTR_XOR_MAPPED_ADDRESS: u16 = 0x0020;
 pub const PUNCH_MAGIC: &[u8; 8] = b"HGPUNCH1";
 
 const DEFAULT_STUN_SERVERS: &[&str] = &[
+    "stun.miwifi.com:3478",
+    "stun.qq.com:3478",
+    "stun.chat.bilibili.com:3478",
     "stun.cloudflare.com:3478",
     "stun.l.google.com:19302",
-    "stun1.l.google.com:19302",
-    "stun.miwifi.com:3478",
 ];
 
 type StunWaiters = Arc<Mutex<HashMap<[u8; 12], oneshot::Sender<SocketAddr>>>>;
@@ -42,6 +45,8 @@ pub struct NatPunchSocket {
     raw_tx: Arc<tokio::net::UdpSocket>,
     stun_waiters: StunWaiters,
     reflexive_addr: Arc<RwLock<Option<(SocketAddr, Instant)>>>,
+    active_punches: Arc<Mutex<HashSet<SocketAddr>>>,
+    warned_stun_failure: AtomicBool,
 }
 
 impl NatPunchSocket {
@@ -67,6 +72,8 @@ impl NatPunchSocket {
             raw_tx,
             stun_waiters: Arc::new(Mutex::new(HashMap::new())),
             reflexive_addr: Arc::new(RwLock::new(None)),
+            active_punches: Arc::new(Mutex::new(HashSet::new())),
+            warned_stun_failure: AtomicBool::new(false),
         }))
     }
 
@@ -84,32 +91,28 @@ impl NatPunchSocket {
             .and_then(|g| g.map(|(_, at)| at.elapsed()))
     }
 
-    /// Queries configured public STUN servers on this exact UDP socket and updates
-    /// the cached external reflexive `ip:port` mapping.
+    /// Queries configured public STUN servers concurrently on this exact UDP socket and
+    /// updates the cached external reflexive `ip:port` mapping.
     pub async fn refresh_stun(self: &Arc<Self>, timeout: Duration) -> Option<SocketAddr> {
         let servers = configured_stun_servers();
+        let lookups = servers.into_iter().map(|host| async move {
+            tokio::time::timeout(Duration::from_millis(500), tokio::net::lookup_host(&host))
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .and_then(|mut addrs| addrs.find(SocketAddr::is_ipv4))
+        });
         let mut resolved: Vec<SocketAddr> = Vec::new();
-        for host in servers {
-            if let Ok(Ok(addrs)) =
-                tokio::time::timeout(Duration::from_millis(600), tokio::net::lookup_host(&host))
-                    .await
-            {
-                for addr in addrs {
-                    if addr.is_ipv4() && !resolved.contains(&addr) {
-                        resolved.push(addr);
-                        break;
-                    }
-                }
-            }
-            if resolved.len() >= 3 {
-                break;
+        for addr in join_all(lookups).await.into_iter().flatten() {
+            if !resolved.contains(&addr) {
+                resolved.push(addr);
             }
         }
         if resolved.is_empty() {
             return self.cached_reflexive_addr();
         }
 
-        let mut tx_ids = Vec::with_capacity(resolved.len());
+        let mut requests: Vec<(SocketAddr, [u8; 12], [u8; 20])> = Vec::with_capacity(resolved.len());
         let (done_tx, mut done_rx) = tokio::sync::mpsc::channel::<SocketAddr>(resolved.len());
         for server_addr in resolved {
             let tx_id = random_tx_id();
@@ -118,8 +121,8 @@ impl NatPunchSocket {
             if let Ok(mut waiters) = self.stun_waiters.lock() {
                 waiters.insert(tx_id, otx);
             }
-            tx_ids.push(tx_id);
             let _ = self.raw_tx.send_to(&req, server_addr).await;
+            requests.push((server_addr, tx_id, req));
             let done_cl = done_tx.clone();
             tokio::spawn(async move {
                 if let Ok(mapped) = orx.await {
@@ -129,38 +132,71 @@ impl NatPunchSocket {
         }
         drop(done_tx);
 
-        let discovered = tokio::time::timeout(timeout, done_rx.recv())
+        let first_wait = timeout.min(Duration::from_millis(280));
+        let mut discovered = tokio::time::timeout(first_wait, done_rx.recv())
             .await
             .ok()
             .flatten();
 
+        if discovered.is_none() && timeout > first_wait {
+            for (server_addr, _, req) in &requests {
+                let _ = self.raw_tx.send_to(req, *server_addr).await;
+            }
+            let remaining = timeout.saturating_sub(first_wait);
+            discovered = tokio::time::timeout(remaining, done_rx.recv())
+                .await
+                .ok()
+                .flatten();
+        }
+
         if let Ok(mut waiters) = self.stun_waiters.lock() {
-            for id in tx_ids {
-                waiters.remove(&id);
+            for (_, id, _) in &requests {
+                waiters.remove(id);
             }
         }
 
         if let Some(mapped) = discovered {
+            let prev = self.cached_reflexive_addr();
             if let Ok(mut guard) = self.reflexive_addr.write() {
                 *guard = Some((mapped, Instant::now()));
             }
-            tracing::debug!("STUN discovered worker reflexive UDP endpoint: {mapped}");
+            self.warned_stun_failure.store(false, Ordering::Relaxed);
+            if prev != Some(mapped) {
+                tracing::info!("STUN discovered worker public UDP endpoint: {mapped}");
+            } else {
+                tracing::debug!("STUN refreshed worker public UDP endpoint: {mapped}");
+            }
             return Some(mapped);
         }
-        self.cached_reflexive_addr()
+        let cached = self.cached_reflexive_addr();
+        if cached.is_none() && !self.warned_stun_failure.swap(true, Ordering::Relaxed) {
+            tracing::warn!("STUN discovery timed out on all configured STUN servers; relying on advertised addresses");
+        }
+        cached
     }
 
-    /// Sends a short burst of `HGPUNCH1` UDP datagrams from the shared QUIC socket
-    /// toward each candidate client address to open outbound NAT pinholes.
+    /// Sends `HGPUNCH1` UDP datagrams from the shared QUIC socket toward candidate client
+    /// addresses to open and hold outbound NAT pinholes across high-RTT control planes,
+    /// stopping per target immediately once any inbound packet arrives from that client.
     pub async fn punch_targets(self: &Arc<Self>, client_addrs: &[String]) {
-        let targets: Vec<SocketAddr> = client_addrs
+        let parsed: Vec<SocketAddr> = client_addrs
             .iter()
             .filter_map(|raw| raw.trim().parse::<SocketAddr>().ok())
-            .filter(|addr| addr.port() > 0)
+            .filter(|addr| addr.port() > 0 && !addr.ip().is_loopback() && !addr.ip().is_unspecified())
             .take(8)
+            .collect();
+        let has_public = parsed.iter().any(|a| !is_private_ip(a.ip()));
+        let targets: Vec<SocketAddr> = parsed
+            .into_iter()
+            .filter(|a| !has_public || !is_private_ip(a.ip()))
             .collect();
         if targets.is_empty() {
             return;
+        }
+        if let Ok(mut active) = self.active_punches.lock() {
+            for addr in &targets {
+                active.insert(*addr);
+            }
         }
         let pkt = build_punch_packet();
         // Send first volley immediately before replying nat_punch_ack so the NAT mapping is open.
@@ -168,11 +204,28 @@ impl NatPunchSocket {
             let _ = self.raw_tx.send_to(&pkt, addr).await;
         }
         let raw_tx = Arc::clone(&self.raw_tx);
+        let active_punches = Arc::clone(&self.active_punches);
         tokio::spawn(async move {
-            for _ in 0..5 {
-                tokio::time::sleep(Duration::from_millis(50)).await;
-                for addr in &targets {
+            for _ in 0..24 {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                let remaining: Vec<SocketAddr> = match active_punches.lock() {
+                    Ok(guard) => targets
+                        .iter()
+                        .copied()
+                        .filter(|a| guard.contains(a))
+                        .collect(),
+                    Err(_) => break,
+                };
+                if remaining.is_empty() {
+                    break;
+                }
+                for addr in &remaining {
                     let _ = raw_tx.send_to(&pkt, addr).await;
+                }
+            }
+            if let Ok(mut guard) = active_punches.lock() {
+                for addr in &targets {
+                    guard.remove(addr);
                 }
             }
         });
@@ -234,11 +287,17 @@ impl AsyncUdpSocket for NatPunchSocket {
                             continue;
                         }
                         if is_punch_packet(data) {
+                            if let Ok(mut active) = self.active_punches.lock() {
+                                active.remove(&meta[i].addr);
+                            }
                             tracing::debug!(
                                 "Intercepted NAT hole-punch packet from {}",
                                 meta[i].addr
                             );
                             continue;
+                        }
+                        if let Ok(mut active) = self.active_punches.lock() {
+                            active.remove(&meta[i].addr);
                         }
                         if out != i {
                             let (left, right) = bufs.split_at_mut(i);
@@ -274,6 +333,17 @@ impl AsyncUdpSocket for NatPunchSocket {
 
     fn may_fragment(&self) -> bool {
         self.inner.may_fragment()
+    }
+}
+
+fn is_private_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => v4.is_private() || v4.is_loopback() || v4.is_link_local(),
+        IpAddr::V6(v6) => {
+            v6.is_loopback()
+                || (v6.segments()[0] & 0xfe00) == 0xfc00
+                || (v6.segments()[0] & 0xffc0) == 0xfe80
+        }
     }
 }
 

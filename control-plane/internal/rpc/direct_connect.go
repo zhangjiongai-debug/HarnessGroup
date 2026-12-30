@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -97,7 +98,7 @@ func (s *CatalogService) handleDirectSignaling(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	clientAddrs := sanitizeDirectAddrs(req.ClientAddrs)
+	clientAddrs := augmentClientPublicAddr(r, sanitizeDirectAddrs(req.ClientAddrs))
 	natPunched := false
 	if preferPunch || len(clientAddrs) > 0 {
 		if workerAddrs, err := s.hub.RequestNatPunch(r.Context(), direct.WorkerID, clientAddrs); err == nil {
@@ -156,4 +157,67 @@ func mergeDirectAddrs(primary, fallback []string) []string {
 		}
 	}
 	return out
+}
+
+// augmentClientPublicAddr adds `<observedClientPublicIP>:<reportedLocalPort>` as a
+// fallback punch candidate when STUN UDP discovery failed on the client network
+// (leaving only private LAN candidates), rescuing port-preserving NATs.
+func augmentClientPublicAddr(r *http.Request, clientAddrs []string) []string {
+	if len(clientAddrs) == 0 {
+		return clientAddrs
+	}
+	var fallbackPort string
+	for _, addr := range clientAddrs {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil || port == "" || port == "0" {
+			continue
+		}
+		if ip := net.ParseIP(host); ip != nil && !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() {
+			// Client already discovered a public STUN reflexive endpoint.
+			return clientAddrs
+		}
+		if fallbackPort == "" {
+			fallbackPort = port
+		}
+	}
+	if fallbackPort == "" {
+		return clientAddrs
+	}
+	observedIP := extractObservedClientIPv4(r)
+	if observedIP == "" {
+		return clientAddrs
+	}
+	candidate := net.JoinHostPort(observedIP, fallbackPort)
+	return mergeDirectAddrs([]string{candidate}, clientAddrs)
+}
+
+func extractObservedClientIPv4(r *http.Request) string {
+	candidates := []string{
+		strings.TrimSpace(r.Header.Get("Fly-Client-IP")),
+	}
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		for _, part := range strings.Split(xff, ",") {
+			candidates = append(candidates, strings.TrimSpace(part))
+		}
+	}
+	if host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr)); err == nil {
+		candidates = append(candidates, host)
+	} else {
+		candidates = append(candidates, strings.TrimSpace(r.RemoteAddr))
+	}
+	for _, raw := range candidates {
+		if raw == "" {
+			continue
+		}
+		ip := net.ParseIP(raw)
+		if ip == nil {
+			continue
+		}
+		v4 := ip.To4()
+		if v4 == nil || v4.IsLoopback() || v4.IsPrivate() || v4.IsLinkLocalUnicast() || v4.IsUnspecified() {
+			continue
+		}
+		return v4.String()
+	}
+	return ""
 }

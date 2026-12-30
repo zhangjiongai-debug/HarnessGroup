@@ -4,12 +4,12 @@ import Foundation
 import Network
 import Security
 
-// MARK: - QUIC Direct Feature Flag (Preserved, Disabled by Default)
+// MARK: - QUIC Direct Feature Flag (Enabled by Default with Automatic Relay Fallback)
 
-/// QUIC direct-connect implementation is intentionally preserved in this file,
-/// but disabled by default so all client-to-worker traffic flows through `harness-control` relay.
+/// NAT hole-punched QUIC direct P2P transport is enabled by default for AI browser streaming,
+/// artifact downloads, interactive terminals, and port forwarding, falling back to Control relay.
 enum QuicDirectConfig {
-    static let enabled = false
+    static let enabled = true
 }
 
 // MARK: - Control Plane Signaling DTOs
@@ -202,12 +202,23 @@ final class QuicDirectStream: @unchecked Sendable {
         info: QuicDirectInfoDTO,
         header: QuicStreamOpenHeader,
         localPort: UInt16? = nil,
-        connectTimeoutSeconds: Double = 2.5
+        connectTimeoutSeconds: Double = 4.5
     ) async throws -> (QuicDirectStream, QuicStreamOpenAck, String) {
         let candidates = prioritizedAddresses(info.addrs)
         guard !candidates.isEmpty else { throw QuicDirectError.noReachableAddress }
         let alpn = info.alpn.isEmpty ? "harness-quic/1" : info.alpn
         let certPin = info.certSha256
+
+        // Bind the NAT-punched localPort exclusively on the primary public candidate so
+        // concurrent LAN/loopback NWConnections never compete for the same local UDP port.
+        var assignedLocalPortUsed = false
+        let candidateSpecs: [(host: String, port: NWEndpoint.Port, pinnedPort: UInt16?)] = candidates.map { host, port in
+            if let localPort, !assignedLocalPortUsed, !StunCodec.isPrivateOrLoopbackHost(host) {
+                assignedLocalPortUsed = true
+                return (host, port, localPort)
+            }
+            return (host, port, nil)
+        }
 
         enum RaceOutcome: Sendable {
             case connected(QuicDirectStream, QuicStreamOpenAck, String)
@@ -216,18 +227,38 @@ final class QuicDirectStream: @unchecked Sendable {
         }
 
         return try await withThrowingTaskGroup(of: RaceOutcome.self) { group in
-            for (host, port) in candidates {
+            for spec in candidateSpecs {
                 group.addTask {
+                    let startedAt = Date()
                     do {
                         try Task.checkCancellation()
-                        let stream = try await dial(
-                            host: host,
-                            port: port,
-                            alpn: alpn,
-                            expectedCertSHA256: certPin,
-                            localPort: localPort,
-                            timeoutSeconds: connectTimeoutSeconds
-                        )
+                        let stream: QuicDirectStream
+                        do {
+                            stream = try await dial(
+                                host: spec.host,
+                                port: spec.port,
+                                alpn: alpn,
+                                expectedCertSHA256: certPin,
+                                localPort: spec.pinnedPort,
+                                timeoutSeconds: connectTimeoutSeconds
+                            )
+                        } catch {
+                            let elapsed = Date().timeIntervalSince(startedAt)
+                            let remaining = connectTimeoutSeconds - elapsed
+                            if spec.pinnedPort != nil, remaining > 0.8, !Task.isCancelled {
+                                // Retry without pinned localPort if the OS held the port or server UDP is directly open.
+                                stream = try await dial(
+                                    host: spec.host,
+                                    port: spec.port,
+                                    alpn: alpn,
+                                    expectedCertSHA256: certPin,
+                                    localPort: nil,
+                                    timeoutSeconds: remaining
+                                )
+                            } else {
+                                throw error
+                            }
+                        }
                         do {
                             try Task.checkCancellation()
                             try await stream.writeJSONFrame(header)
@@ -240,7 +271,7 @@ final class QuicDirectStream: @unchecked Sendable {
                                 }
                                 return .fatal(QuicDirectError.rejected(code: code, message: ack.error ?? "stream rejected"))
                             }
-                            return .connected(stream, ack, host)
+                            return .connected(stream, ack, spec.host)
                         } catch {
                             stream.close()
                             return .failed(error)
@@ -281,11 +312,16 @@ final class QuicDirectStream: @unchecked Sendable {
                   let port = NWEndpoint.Port(rawValue: portNum) else { continue }
             parsed.append((host, port))
         }
-        // Prefer loopback first when client & worker are on the same Mac, then LAN IPs.
+        // Prefer loopback first when client & worker are on the same Mac, then public STUN
+        // reflexive endpoints (so localPort always binds to the NAT-punched public candidate),
+        // then private LAN IPs (which still race concurrently in the task group).
         return parsed.sorted { lhs, rhs in
             let lLoop = lhs.0 == "127.0.0.1" || lhs.0 == "::1" || lhs.0 == "localhost"
             let rLoop = rhs.0 == "127.0.0.1" || rhs.0 == "::1" || rhs.0 == "localhost"
             if lLoop != rLoop { return lLoop }
+            let lPublic = !StunCodec.isPrivateOrLoopbackHost(lhs.0)
+            let rPublic = !StunCodec.isPrivateOrLoopbackHost(rhs.0)
+            if lPublic != rPublic { return lPublic }
             return false
         }
     }

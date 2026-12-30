@@ -51,6 +51,7 @@ pub struct BrowserPage {
     pub dom_login_wall: bool,
     pub last_mouse_pos: Option<(f64, f64)>,
     pub mouse_buttons_down: u8,
+    pub last_screencast_frame_ms: i64,
 }
 
 impl BrowserPage {
@@ -75,6 +76,7 @@ impl BrowserPage {
             dom_login_wall: false,
             last_mouse_pos: None,
             mouse_buttons_down: 0,
+            last_screencast_frame_ms: 0,
         }
     }
 
@@ -735,7 +737,8 @@ impl BrowserManager {
         match method.as_str() {
             "Page.screencastFrame" => {
                 let Some(cdp_sid) = cdp_sid else { return };
-                let (conn, sink, session_id, state_proto, frame_w, frame_h) = {
+                let now = now_ms();
+                let (conn, sink, session_id, state_proto, frame_w, frame_h, ack_delay_ms) = {
                     let mut guard = self.inner.lock().await;
                     let conn = guard.connection.clone();
                     let sink = guard.stream_sink.clone();
@@ -761,6 +764,16 @@ impl BrowserManager {
                             }
                         }
                     }
+                    // Pace screencast ACKs to ~30 FPS (33 ms floor) so headless software
+                    // rendering on small cloud VMs never saturates CPU or builds multi-MB
+                    // stream bufferbloat while the user is dragging interactive controls.
+                    let elapsed = (now - page.last_screencast_frame_ms).max(0);
+                    let delay = if page.last_screencast_frame_ms > 0 && elapsed < 33 {
+                        (33 - elapsed) as u64
+                    } else {
+                        0
+                    };
+                    page.last_screencast_frame_ms = now + (delay as i64);
                     let sid = page.session_id.clone();
                     let st = if dims_changed {
                         Some(page.to_proto(&self.worker_id, true))
@@ -769,17 +782,8 @@ impl BrowserManager {
                     };
                     let w = page.frame_width;
                     let h = page.frame_height;
-                    (conn, sink, sid, st, w, h)
+                    (conn, sink, sid, st, w, h, delay)
                 };
-                if let (Some(conn), Some(ack_id)) = (conn, params.get("sessionId").and_then(Value::as_i64)) {
-                    let _ = conn
-                        .send_nowait(
-                            "Page.screencastFrameAck",
-                            json!({ "sessionId": ack_id }),
-                            Some(&cdp_sid),
-                        )
-                        .await;
-                }
                 if let (Some(sink), Some(b64)) = (sink, params.get("data").and_then(Value::as_str)) {
                     if let Ok(jpeg) = base64::engine::general_purpose::STANDARD.decode(b64) {
                         let seq = self.frame_seq.fetch_add(1, Ordering::SeqCst) + 1;
@@ -790,8 +794,31 @@ impl BrowserManager {
                             frame_width: frame_w,
                             frame_height: frame_h,
                             frame_seq: seq,
-                            timestamp_unix_ms: now_ms(),
+                            timestamp_unix_ms: now,
                         });
+                    }
+                }
+                if let (Some(conn), Some(ack_id)) = (conn, params.get("sessionId").and_then(Value::as_i64)) {
+                    if ack_delay_ms > 0 {
+                        let cdp_sid_owned = cdp_sid.clone();
+                        tokio::spawn(async move {
+                            tokio::time::sleep(Duration::from_millis(ack_delay_ms)).await;
+                            let _ = conn
+                                .send_nowait(
+                                    "Page.screencastFrameAck",
+                                    json!({ "sessionId": ack_id }),
+                                    Some(&cdp_sid_owned),
+                                )
+                                .await;
+                        });
+                    } else {
+                        let _ = conn
+                            .send_nowait(
+                                "Page.screencastFrameAck",
+                                json!({ "sessionId": ack_id }),
+                                Some(&cdp_sid),
+                            )
+                            .await;
                     }
                 }
             }
@@ -1267,9 +1294,9 @@ impl BrowserManager {
                 "Page.startScreencast",
                 json!({
                     "format": "jpeg",
-                    "quality": 70,
-                    "maxWidth": 1600,
-                    "maxHeight": 1200,
+                    "quality": 58,
+                    "maxWidth": 1280,
+                    "maxHeight": 860,
                     "everyNthFrame": 1
                 }),
                 Some(cdp_sid),
@@ -1471,9 +1498,13 @@ impl BrowserManager {
             BrowserInputKind::MouseMoved => {
                 let btn = input.button.trim();
                 let buttons = mouse_button_bitmask(btn);
+                // Real-time 60Hz human drag samples (<= 80 px per sample) are dispatched
+                // immediately 1:1 without synthetic sleep or curve warping so the input queue
+                // never lags behind the user's hand. Only bridge coarse jumps (> 80 px) when
+                // intermediate points were dropped on a high-RTT relay fallback.
                 if buttons != 0 {
                     if let Some(prev) = prev_mouse_pos {
-                        if (input.x - prev.0).hypot(input.y - prev.1) > 10.0 {
+                        if (input.x - prev.0).hypot(input.y - prev.1) > 80.0 {
                             let pts = interpolate_drag_points(prev, (input.x, input.y));
                             let last_idx = pts.len().saturating_sub(1);
                             for (idx, (px, py)) in pts.into_iter().enumerate() {
@@ -1490,7 +1521,7 @@ impl BrowserManager {
                                     .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
                                     .await;
                                 if idx < last_idx {
-                                    tokio::time::sleep(Duration::from_millis(8)).await;
+                                    tokio::time::sleep(Duration::from_millis(2)).await;
                                 }
                             }
                             return Ok(());
@@ -1505,7 +1536,7 @@ impl BrowserManager {
             BrowserInputKind::MouseReleased => {
                 if prev_buttons_down != 0 {
                     if let Some(prev) = prev_mouse_pos {
-                        if (input.x - prev.0).hypot(input.y - prev.1) > 6.0 {
+                        if (input.x - prev.0).hypot(input.y - prev.1) > 40.0 {
                             let btn = if !input.button.is_empty() {
                                 input.button.as_str()
                             } else {
@@ -1525,7 +1556,7 @@ impl BrowserManager {
                                 let _ = conn
                                     .send_nowait("Input.dispatchMouseEvent", params, Some(&cdp_sid))
                                     .await;
-                                tokio::time::sleep(Duration::from_millis(8)).await;
+                                tokio::time::sleep(Duration::from_millis(2)).await;
                             }
                         }
                     }
@@ -2684,31 +2715,23 @@ fn mouse_button_name_from_mask(mask: u8) -> &'static str {
     }
 }
 
-/// Generates smooth intermediate mouse drag points between `from` and `to` so
-/// high-RTT remote drags (e.g. slider captchas) deliver a continuous human-like
-/// pointer trajectory instead of a single large jump.
+/// Bridges coarse pointer jumps (when intermediate drag samples were coalesced on a
+/// high-RTT fallback relay) without adding synthetic sine-wave artifacts.
 fn interpolate_drag_points(from: (f64, f64), to: (f64, f64)) -> Vec<(f64, f64)> {
     let dx = to.0 - from.0;
     let dy = to.1 - from.1;
     let dist = dx.hypot(dy);
-    if !dist.is_finite() || dist <= 10.0 {
+    if !dist.is_finite() || dist <= 12.0 {
         return vec![to];
     }
-    let steps = (dist / 8.0).ceil().clamp(2.0, 60.0) as usize;
-    let add_wobble = dx.abs() > 40.0;
+    let steps = (dist / 12.0).ceil().clamp(2.0, 24.0) as usize;
     let mut out = Vec::with_capacity(steps);
     for i in 1..=steps {
         if i == steps {
             out.push(to);
         } else {
-            let u = (i as f64) / (steps as f64);
-            let t = 1.0 - (1.0 - u).powf(1.35);
-            let wobble = if add_wobble {
-                (u * std::f64::consts::PI * 2.0).sin() * 0.35
-            } else {
-                0.0
-            };
-            out.push((from.0 + dx * t, from.1 + dy * t + wobble));
+            let t = (i as f64) / (steps as f64);
+            out.push(((from.0 + dx * t).round(), (from.1 + dy * t).round()));
         }
     }
     out
