@@ -111,6 +111,8 @@ struct BrowserCookieParamDTO: Codable, Equatable, Sendable {
 struct BrowserAuthBundleDTO: Codable, Equatable, Sendable {
     var url: String = ""
     var origin: String = ""
+    var userAgent: String? = nil
+    var captchaUrl: String? = nil
     var cookies: [BrowserCookieParamDTO] = []
     var localStorage: [String: String] = [:]
     var sessionStorage: [String: String] = [:]
@@ -134,6 +136,7 @@ enum BrowserLocalProxyCodec {
     enum HttpConnectResult: Equatable, Sendable {
         case needMoreData
         case connect(Target, trailingBytes: Data)
+        case plainHttp(Target, rewrittenRequest: Data)
         case malformed
     }
 
@@ -225,26 +228,69 @@ enum BrowserLocalProxyCodec {
         }
     }
 
-    /// Parses an HTTP `CONNECT host:port HTTP/1.1\r\n...\r\n\r\n` tunnel header.
-    static func parseHttpConnectRequest(_ buffer: Data, maxHeaderBytes: Int = 16 * 1024) -> HttpConnectResult {
+    /// Parses an HTTP `CONNECT host:port HTTP/1.1\r\n...\r\n\r\n` tunnel header OR a standard
+    /// cleartext HTTP proxy request (`GET http://host[:port]/path HTTP/1.1\r\n...\r\n\r\n`).
+    static func parseHttpConnectRequest(_ buffer: Data, maxHeaderBytes: Int = 32 * 1024) -> HttpConnectResult {
         let delimiter = Data("\r\n\r\n".utf8)
         guard let range = buffer.range(of: delimiter) else {
             return buffer.count > maxHeaderBytes ? .malformed : .needMoreData
         }
         let headerData = buffer[buffer.startIndex..<range.lowerBound]
         let trailing = Data(buffer[range.upperBound..<buffer.endIndex])
-        guard let headerText = String(data: headerData, encoding: .utf8),
-              let firstLine = headerText.components(separatedBy: "\r\n").first else {
+        guard let headerText = String(data: headerData, encoding: .utf8) else {
+            return .malformed
+        }
+        let lines = headerText.components(separatedBy: "\r\n")
+        guard let firstLine = lines.first else {
             return .malformed
         }
         let parts = firstLine.split(whereSeparator: { $0 == " " || $0 == "\t" })
-        guard parts.count >= 2, parts[0].uppercased() == "CONNECT" else {
+        guard parts.count >= 2 else {
             return .malformed
         }
-        guard let target = parseHostPortAuthority(String(parts[1]), defaultPort: 443) else {
+        let method = parts[0].uppercased()
+        if method == "CONNECT" {
+            guard let target = parseHostPortAuthority(String(parts[1]), defaultPort: 443) else {
+                return .malformed
+            }
+            return .connect(target, trailingBytes: trailing)
+        }
+
+        let rawURI = String(parts[1])
+        let httpVersion = parts.count >= 3 ? String(parts[2]) : "HTTP/1.1"
+        guard rawURI.lowercased().hasPrefix("http://"),
+              let comps = URLComponents(string: rawURI),
+              let rawHost = comps.host, !rawHost.isEmpty else {
             return .malformed
         }
-        return .connect(target, trailingBytes: trailing)
+        let portNum: UInt16
+        if let explicitPort = comps.port {
+            guard explicitPort > 0, explicitPort <= 65535 else { return .malformed }
+            portNum = UInt16(explicitPort)
+        } else {
+            portNum = 80
+        }
+        let originPath = (comps.percentEncodedPath.isEmpty ? "/" : comps.percentEncodedPath)
+            + (comps.percentEncodedQuery.map { "?\($0)" } ?? "")
+        var outLines: [String] = ["\(parts[0]) \(originPath) \(httpVersion)"]
+        var hasHostHeader = false
+        for line in lines.dropFirst() where !line.isEmpty {
+            let lower = line.lowercased()
+            if lower.hasPrefix("proxy-connection:") || lower.hasPrefix("proxy-authorization:") {
+                continue
+            }
+            if lower.hasPrefix("host:") {
+                hasHostHeader = true
+            }
+            outLines.append(line)
+        }
+        if !hasHostHeader {
+            let hostHeader = portNum == 80 ? rawHost : "\(rawHost):\(portNum)"
+            outLines.append("Host: \(hostHeader)")
+        }
+        var payload = Data((outLines.joined(separator: "\r\n") + "\r\n\r\n").utf8)
+        payload.append(trailing)
+        return .plainHttp(Target(host: rawHost, port: portNum), rewrittenRequest: payload)
     }
 
     static func parseHostPortAuthority(_ raw: String, defaultPort: UInt16 = 443) -> Target? {
@@ -277,6 +323,52 @@ enum BrowserLocalProxyCodec {
 
 // MARK: - Single-Flight Multiplexed QUIC Proxy Bridge for Local Authentication WebView
 
+private final class QuicMuxGroupHandle: @unchecked Sendable {
+    let group: NWConnectionGroup
+    let queue: DispatchQueue
+    let host: String
+    private let lock = NSLock()
+    private var terminalFailed = false
+
+    init(group: NWConnectionGroup, queue: DispatchQueue, host: String) {
+        self.group = group
+        self.queue = queue
+        self.host = host
+        group.stateUpdateHandler = { [weak self] state in
+            switch state {
+            case .failed, .cancelled:
+                self?.markFailed()
+            default:
+                break
+            }
+        }
+    }
+
+    var isDead: Bool {
+        lock.lock()
+        let dead = terminalFailed
+        lock.unlock()
+        if dead { return true }
+        switch group.state {
+        case .failed, .cancelled:
+            return true
+        default:
+            return false
+        }
+    }
+
+    func markFailed() {
+        lock.lock()
+        terminalFailed = true
+        lock.unlock()
+    }
+
+    func cancel() {
+        markFailed()
+        group.cancel()
+    }
+}
+
 private actor QuicBrowserMuxActor {
     private let client: HarnessConnectClient
     private let sessionID: String
@@ -284,7 +376,9 @@ private actor QuicBrowserMuxActor {
 
     private var cachedInfo: QuicDirectInfoDTO?
     private var ticketFetchedUptime: TimeInterval = 0
-    private var activeMux: (group: NWConnectionGroup, queue: DispatchQueue, host: String)?
+    private var inFlightTicketTask: Task<PreparedDirectConnection, Error>?
+    private var activeMux: QuicMuxGroupHandle?
+    private var inFlightMuxTask: Task<QuicMuxGroupHandle, Error>?
     private var muxDisabled = false
     private(set) var connectedWorkerID: String = ""
     private(set) var isNatPunched: Bool = false
@@ -300,14 +394,9 @@ private actor QuicBrowserMuxActor {
     func warmUp() async throws -> (workerID: String, natPunched: Bool) {
         guard !closed else { throw QuicDirectError.closed }
         let prepared = try await ensureFreshTicket(forcePunch: cachedInfo == nil)
-        if !muxDisabled, activeMux == nil {
+        if !muxDisabled {
             do {
-                let (mux, q, host) = try await QuicDirectStream.openMultiplexGroup(
-                    info: prepared.info,
-                    localPort: prepared.localPort
-                )
-                activeMux = (mux, q, host)
-                isNatPunched = prepared.natPunched && !StunCodec.isPrivateOrLoopbackHost(host)
+                _ = try await ensureActiveMux(prepared: prepared)
             } catch {
                 // Fallback to per-stream QUIC connections if NWConnectionGroup fails on this network.
                 muxDisabled = true
@@ -333,20 +422,15 @@ private actor QuicBrowserMuxActor {
         )
 
         if !muxDisabled {
-            if activeMux == nil {
-                do {
-                    let (mux, q, host) = try await QuicDirectStream.openMultiplexGroup(
-                        info: prepared.info,
-                        localPort: prepared.localPort
-                    )
-                    activeMux = (mux, q, host)
-                    isNatPunched = prepared.natPunched && !StunCodec.isPrivateOrLoopbackHost(host)
-                } catch {
-                    muxDisabled = true
-                }
+            let currentMux: QuicMuxGroupHandle?
+            do {
+                currentMux = try await ensureActiveMux(prepared: prepared)
+            } catch {
+                muxDisabled = true
+                currentMux = nil
             }
 
-            if let current = activeMux {
+            if let current = currentMux {
                 do {
                     let (stream, _) = try await QuicDirectStream.openSubstream(
                         from: current.group,
@@ -355,35 +439,56 @@ private actor QuicBrowserMuxActor {
                     )
                     return stream
                 } catch let QuicDirectError.rejected(code, message) {
-                    // Application-level rejection (e.g. SSRF forbidden_host or connect_failed):
-                    // the underlying QUIC multiplex connection is healthy, so propagate immediately.
-                    throw QuicDirectError.rejected(code: code, message: message)
-                } catch {
-                    // Underlying multiplex transport dropped; tear it down and reconnect once.
-                    current.group.cancel()
-                    activeMux = nil
-                    let refreshed = try await ensureFreshTicket(forcePunch: true)
-                    let retryHeader = QuicStreamOpenHeader(
-                        token: refreshed.info.token ?? "",
-                        kind: "browser",
-                        subkind: subkind,
-                        session_id: sessionID,
-                        target_host: targetHost,
-                        target_port: targetPort
-                    )
-                    if let (mux, q, host) = try? await QuicDirectStream.openMultiplexGroup(
-                        info: refreshed.info,
-                        localPort: refreshed.localPort
-                    ) {
-                        activeMux = (mux, q, host)
-                        if let (stream, _) = try? await QuicDirectStream.openSubstream(
-                            from: mux,
-                            queue: q,
+                    if code == "unauthorized" {
+                        let refreshed = try await ensureFreshTicket(forcePunch: false, forceRefresh: true)
+                        let retryHeader = QuicStreamOpenHeader(
+                            token: refreshed.info.token ?? "",
+                            kind: "browser",
+                            subkind: subkind,
+                            session_id: sessionID,
+                            target_host: targetHost,
+                            target_port: targetPort
+                        )
+                        let (stream, _) = try await QuicDirectStream.openSubstream(
+                            from: current.group,
+                            queue: current.queue,
                             header: retryHeader
-                        ) {
+                        )
+                        return stream
+                    }
+                    throw QuicDirectError.rejected(code: code, message: message)
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    if Task.isCancelled {
+                        throw error
+                    }
+                    // Only tear down the shared `NWConnectionGroup` if the group itself failed;
+                    // never abort dozens of active WebView downloads over one slow substream!
+                    if current.isDead {
+                        if activeMux === current {
+                            activeMux = nil
+                        }
+                        current.cancel()
+                        let refreshed = try await ensureFreshTicket(forcePunch: true, forceRefresh: true)
+                        let retryHeader = QuicStreamOpenHeader(
+                            token: refreshed.info.token ?? "",
+                            kind: "browser",
+                            subkind: subkind,
+                            session_id: sessionID,
+                            target_host: targetHost,
+                            target_port: targetPort
+                        )
+                        if let recovered = try? await ensureActiveMux(prepared: refreshed),
+                           let (stream, _) = try? await QuicDirectStream.openSubstream(
+                               from: recovered.group,
+                               queue: recovered.queue,
+                               header: retryHeader
+                           ) {
                             return stream
                         }
                     }
+                    throw error
                 }
             }
         }
@@ -399,47 +504,102 @@ private actor QuicBrowserMuxActor {
 
     func shutdown() {
         closed = true
-        activeMux?.group.cancel()
+        inFlightTicketTask?.cancel()
+        inFlightTicketTask = nil
+        inFlightMuxTask?.cancel()
+        inFlightMuxTask = nil
+        activeMux?.cancel()
         activeMux = nil
         cachedInfo = nil
     }
 
-    private func ensureFreshTicket(forcePunch: Bool) async throws -> PreparedDirectConnection {
+    private func ensureActiveMux(prepared: PreparedDirectConnection) async throws -> QuicMuxGroupHandle {
+        if let existing = activeMux, !existing.isDead {
+            return existing
+        }
+        if let dead = activeMux {
+            dead.cancel()
+            activeMux = nil
+        }
+        if let inflight = inFlightMuxTask {
+            return try await inflight.value
+        }
+        let task = Task<QuicMuxGroupHandle, Error> {
+            let (mux, q, host) = try await QuicDirectStream.openMultiplexGroup(
+                info: prepared.info,
+                localPort: prepared.localPort
+            )
+            return QuicMuxGroupHandle(group: mux, queue: q, host: host)
+        }
+        inFlightMuxTask = task
+        do {
+            let handle = try await task.value
+            inFlightMuxTask = nil
+            if closed {
+                handle.cancel()
+                throw QuicDirectError.closed
+            }
+            activeMux = handle
+            isNatPunched = prepared.natPunched && !StunCodec.isPrivateOrLoopbackHost(handle.host)
+            return handle
+        } catch {
+            inFlightMuxTask = nil
+            throw error
+        }
+    }
+
+    private func ensureFreshTicket(forcePunch: Bool, forceRefresh: Bool = false) async throws -> PreparedDirectConnection {
         let now = ProcessInfo.processInfo.systemUptime
-        if !forcePunch, let info = cachedInfo, info.token?.isEmpty == false, (now - ticketFetchedUptime) < 35.0 {
+        if !forcePunch, !forceRefresh,
+           let info = cachedInfo, info.token?.isEmpty == false,
+           (now - ticketFetchedUptime) < 35.0 {
             return PreparedDirectConnection(info: info, localPort: nil, natPunched: isNatPunched)
         }
+        if let inflight = inFlightTicketTask {
+            return try await inflight.value
+        }
+
+        let client = self.client
+        let sessionID = self.sessionID
         let workerTarget = connectedWorkerID.isEmpty ? preferredWorkerID : connectedWorkerID
-        if !forcePunch, cachedInfo != nil {
-            // Quietly refresh the 60-second HMAC ticket without re-running STUN UDP hole punching.
-            if let resp = try? await client.fetchDirectInfo(
+        let priorInfo = cachedInfo
+        let priorNatPunched = isNatPunched
+
+        let task = Task<PreparedDirectConnection, Error> {
+            if !forcePunch, let prior = priorInfo {
+                if let resp = try? await client.fetchDirectInfo(
+                    sessionID: sessionID,
+                    workerID: workerTarget,
+                    capability: "browser"
+                ), resp.available, var fresh = resp.direct, fresh.token?.isEmpty == false {
+                    if !prior.addrs.isEmpty {
+                        var merged = prior.addrs
+                        for a in fresh.addrs where !merged.contains(a) { merged.append(a) }
+                        fresh.addrs = merged
+                    }
+                    return PreparedDirectConnection(info: fresh, localPort: nil, natPunched: priorNatPunched)
+                }
+            }
+            return try await NatPunchCoordinator.prepare(
+                client: client,
                 sessionID: sessionID,
                 workerID: workerTarget,
                 capability: "browser"
-            ), resp.available, var fresh = resp.direct, fresh.token?.isEmpty == false {
-                if let existingAddrs = cachedInfo?.addrs, !existingAddrs.isEmpty {
-                    var merged = existingAddrs
-                    for a in fresh.addrs where !merged.contains(a) { merged.append(a) }
-                    fresh.addrs = merged
-                }
-                cachedInfo = fresh
-                connectedWorkerID = fresh.workerId
-                ticketFetchedUptime = ProcessInfo.processInfo.systemUptime
-                return PreparedDirectConnection(info: fresh, localPort: nil, natPunched: isNatPunched)
-            }
+            )
         }
-
-        let prepared = try await NatPunchCoordinator.prepare(
-            client: client,
-            sessionID: sessionID,
-            workerID: workerTarget,
-            capability: "browser"
-        )
-        cachedInfo = prepared.info
-        connectedWorkerID = prepared.info.workerId
-        isNatPunched = prepared.natPunched
-        ticketFetchedUptime = ProcessInfo.processInfo.systemUptime
-        return prepared
+        inFlightTicketTask = task
+        do {
+            let prepared = try await task.value
+            inFlightTicketTask = nil
+            cachedInfo = prepared.info
+            connectedWorkerID = prepared.info.workerId
+            isNatPunched = prepared.natPunched
+            ticketFetchedUptime = ProcessInfo.processInfo.systemUptime
+            return prepared
+        } catch {
+            inFlightTicketTask = nil
+            throw error
+        }
     }
 }
 
@@ -684,7 +844,7 @@ final class QuicBrowserProxyBridge: @unchecked Sendable {
         pool: QuicBrowserMuxActor
     ) async {
         var buf = initial
-        var resolved: (BrowserLocalProxyCodec.Target, Data)?
+        var resolved: (target: BrowserLocalProxyCodec.Target, initialPayload: Data, isConnectTunnel: Bool)?
         while resolved == nil {
             switch BrowserLocalProxyCodec.parseHttpConnectRequest(buf) {
             case .needMoreData:
@@ -694,17 +854,19 @@ final class QuicBrowserProxyBridge: @unchecked Sendable {
                 _ = await sendTCP(tcp, data: BrowserLocalProxyCodec.httpErrorReply(forbidden: false))
                 return
             case .connect(let target, let trailing):
-                resolved = (target, trailing)
+                resolved = (target, trailing, true)
+            case .plainHttp(let target, let rewritten):
+                resolved = (target, rewritten, false)
             }
         }
-        guard let (target, trailing) = resolved else { return }
+        guard let req = resolved else { return }
 
         let quicStream: QuicDirectStream
         do {
             quicStream = try await pool.openStream(
                 subkind: "proxy",
-                targetHost: target.host,
-                targetPort: target.port
+                targetHost: req.target.host,
+                targetPort: req.target.port
             )
         } catch let QuicDirectError.rejected(code, _) {
             _ = await sendTCP(tcp, data: BrowserLocalProxyCodec.httpErrorReply(forbidden: code == "forbidden_host"))
@@ -715,32 +877,90 @@ final class QuicBrowserProxyBridge: @unchecked Sendable {
         }
         defer { quicStream.close() }
 
-        guard await sendTCP(tcp, data: BrowserLocalProxyCodec.httpConnectSucceededReply) else {
-            return
+        if req.isConnectTunnel {
+            guard await sendTCP(tcp, data: BrowserLocalProxyCodec.httpConnectSucceededReply) else {
+                return
+            }
         }
-        if !trailing.isEmpty {
-            try? await quicStream.writeAll(trailing)
+        if !req.initialPayload.isEmpty {
+            try? await quicStream.writeAll(req.initialPayload)
         }
         await relayBidirectional(tcp: tcp, quicStream: quicStream)
     }
 
     private static func relayBidirectional(tcp: NWConnection, quicStream: QuicDirectStream) async {
+        final class HalfCloseTracker: @unchecked Sendable {
+            private let lock = NSLock()
+            private var lastActivity = ProcessInfo.processInfo.systemUptime
+            private var finishedSides = 0
+
+            func touch() {
+                lock.lock()
+                lastActivity = ProcessInfo.processInfo.systemUptime
+                lock.unlock()
+            }
+
+            func markSideFinished() -> Int {
+                lock.lock()
+                finishedSides += 1
+                lastActivity = ProcessInfo.processInfo.systemUptime
+                let count = finishedSides
+                lock.unlock()
+                return count
+            }
+
+            func shouldReapIdleHalfClose(idleLimit: TimeInterval) -> (allDone: Bool, timedOut: Bool) {
+                lock.lock()
+                let done = finishedSides >= 2
+                let half = finishedSides == 1
+                let idle = ProcessInfo.processInfo.systemUptime - lastActivity
+                lock.unlock()
+                return (done, half && idle >= idleLimit)
+            }
+        }
+
+        let tracker = HalfCloseTracker()
+        let watchdog = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if Task.isCancelled { break }
+                let status = tracker.shouldReapIdleHalfClose(idleLimit: 12.0)
+                if status.allDone { break }
+                if status.timedOut {
+                    quicStream.close()
+                    tcp.cancel()
+                    break
+                }
+            }
+        }
+        defer { watchdog.cancel() }
+
         await withTaskGroup(of: Void.self) { group in
             group.addTask {
                 while !Task.isCancelled {
                     guard let chunk = await receiveTCP(tcp) else { break }
                     if chunk.isEmpty { continue }
+                    tracker.touch()
                     if (try? await quicStream.writeAll(chunk)) == nil { break }
+                    tracker.touch()
                 }
                 await quicStream.finishWrite()
+                if tracker.markSideFinished() >= 2 {
+                    watchdog.cancel()
+                }
             }
             group.addTask {
                 while !Task.isCancelled {
                     guard let chunk = try? await quicStream.readChunk(maxLength: 64 * 1024) else { break }
                     if chunk.isEmpty { continue }
+                    tracker.touch()
                     if await !sendTCP(tcp, data: chunk) { break }
+                    tracker.touch()
                 }
                 tcp.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+                if tracker.markSideFinished() >= 2 {
+                    watchdog.cancel()
+                }
             }
             await group.waitForAll()
         }

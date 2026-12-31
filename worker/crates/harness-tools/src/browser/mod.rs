@@ -57,6 +57,10 @@ pub struct BrowserAuthBundle {
     pub url: String,
     #[serde(default)]
     pub origin: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub captcha_url: Option<String>,
     #[serde(default)]
     pub cookies: Vec<BrowserCookieParam>,
     #[serde(default)]
@@ -64,6 +68,56 @@ pub struct BrowserAuthBundle {
     #[serde(default)]
     pub session_storage: HashMap<String, String>,
 }
+
+const EXPORT_PAGE_AUTH_SCRIPT: &str = r#"(() => {
+  const readStore = (s) => {
+    const out = {};
+    try {
+      if (!s) return out;
+      for (let i = 0; i < s.length; i++) {
+        const k = s.key(i);
+        if (k !== null) out[k] = s.getItem(k) ?? "";
+      }
+    } catch (e) {}
+    return out;
+  };
+  const isVisible = (el) => {
+    if (!el) return false;
+    try {
+      const st = getComputedStyle(el);
+      if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 4 && r.height > 4;
+    } catch (e) { return false; }
+  };
+  let captchaUrl = "";
+  try {
+    const selectors = 'iframe[src*="punish"], iframe[src*="baxia"], iframe[src*="_____tmd_____"], iframe[src*="sec.taobao.com"], iframe[src*="captcha"], iframe[src*="verify"], iframe[src*="geetest"], iframe[src*="slider"]';
+    const frames = document.querySelectorAll(selectors);
+    for (const f of frames) {
+      if (isVisible(f) && f.src && /^https?:\/\//i.test(f.src)) {
+        captchaUrl = f.src;
+        break;
+      }
+    }
+    if (!captchaUrl) {
+      for (const f of frames) {
+        if (f.src && /^https?:\/\//i.test(f.src)) {
+          captchaUrl = f.src;
+          break;
+        }
+      }
+    }
+  } catch (e) {}
+  return JSON.stringify({
+    href: (location && location.href) || "",
+    origin: (location && location.origin) || "",
+    userAgent: (navigator && navigator.userAgent) || "",
+    captchaUrl,
+    localStorage: readStore(window.localStorage),
+    sessionStorage: readStore(window.sessionStorage)
+  });
+})()"#;
 
 pub type BrowserStreamSink = Arc<dyn Fn(BrowserStreamEvent) + Send + Sync>;
 
@@ -1653,18 +1707,71 @@ impl BrowserManager {
             }
         }
 
-        let origin = reqwest::Url::parse(&current_url)
+        let mut resolved_url = current_url;
+        let mut local_storage = HashMap::new();
+        let mut session_storage = HashMap::new();
+        let mut user_agent: Option<String> = None;
+        let mut captcha_url: Option<String> = None;
+
+        if let Ok(val) = self
+            .evaluate(&cdp_sid, EXPORT_PAGE_AUTH_SCRIPT, Duration::from_secs(2))
+            .await
+        {
+            if let Some(raw_json) = val.as_str() {
+                if let Ok(parsed) = serde_json::from_str::<Value>(raw_json) {
+                    if let Some(href) = parsed.get("href").and_then(Value::as_str) {
+                        let h = href.trim();
+                        if !h.is_empty()
+                            && !h.eq_ignore_ascii_case("about:blank")
+                            && is_allowed_runtime_navigation_url(h)
+                        {
+                            resolved_url = h.to_string();
+                        }
+                    }
+                    if let Some(ua) = parsed.get("userAgent").and_then(Value::as_str) {
+                        let u = ua.trim();
+                        if !u.is_empty() {
+                            user_agent = Some(u.to_string());
+                        }
+                    }
+                    if let Some(cap) = parsed.get("captchaUrl").and_then(Value::as_str) {
+                        let c = cap.trim();
+                        if !c.is_empty() && is_allowed_runtime_navigation_url(c) {
+                            captcha_url = Some(c.to_string());
+                        }
+                    }
+                    if let Some(ls) = parsed.get("localStorage").and_then(Value::as_object) {
+                        for (k, v) in ls {
+                            if let Some(s) = v.as_str() {
+                                local_storage.insert(k.clone(), s.to_string());
+                            }
+                        }
+                    }
+                    if let Some(ss) = parsed.get("sessionStorage").and_then(Value::as_object) {
+                        for (k, v) in ss {
+                            if let Some(s) = v.as_str() {
+                                session_storage.insert(k.clone(), s.to_string());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let origin = reqwest::Url::parse(&resolved_url)
             .ok()
             .filter(|u| matches!(u.scheme(), "http" | "https"))
             .map(|u| u.origin().ascii_serialization())
             .unwrap_or_default();
 
         Ok(BrowserAuthBundle {
-            url: current_url,
+            url: resolved_url,
             origin,
+            user_agent,
+            captcha_url,
             cookies,
-            local_storage: HashMap::new(),
-            session_storage: HashMap::new(),
+            local_storage,
+            session_storage,
         })
     }
 
@@ -1681,6 +1788,38 @@ impl BrowserManager {
         let page = self.ensure_page(session_id).await?;
         let conn = self.conn().await?;
         let cdp_sid = page.cdp_session_id.clone();
+
+        // Align the remote tab's User-Agent with the local WebKit window that solved the
+        // challenge: WAF clearance tokens such as Taobao Baxia `x5sec` and Cloudflare
+        // `cf_clearance` cryptographically bind the issued cookie to `(IP, User-Agent)`.
+        // Omitting `userAgentMetadata` for Safari/WebKit UAs suppresses `Sec-CH-UA` headers
+        // so subsequent requests match the exact client header profile used during verification.
+        if let Some(ua) = bundle
+            .user_agent
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.len() <= 512)
+        {
+            let platform = if ua.contains("Macintosh") || ua.contains("Mac OS X") {
+                "MacIntel"
+            } else if ua.contains("Windows") {
+                "Win32"
+            } else {
+                ua_platform()
+            };
+            let _ = conn
+                .send(
+                    "Emulation.setUserAgentOverride",
+                    json!({
+                        "userAgent": ua,
+                        "acceptLanguage": ACCEPT_LANGUAGE,
+                        "platform": platform,
+                    }),
+                    Some(&cdp_sid),
+                    Duration::from_secs(5),
+                )
+                .await;
+        }
 
         let cdp_cookies: Vec<Value> = bundle
             .cookies
@@ -4374,6 +4513,11 @@ mod tests {
         let import_bundle = BrowserAuthBundle {
             url: "https://app.site.invalid/dashboard".to_string(),
             origin: "https://app.site.invalid".to_string(),
+            user_agent: Some(
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15"
+                    .to_string(),
+            ),
+            captcha_url: None,
             cookies: vec![BrowserCookieParam {
                 name: "SESSDATA".to_string(),
                 value: "authed_cookie".to_string(),
@@ -4397,6 +4541,11 @@ mod tests {
         assert!(st.handoff_reason.is_empty());
 
         let recorded = log.lock().await.clone();
+        assert!(recorded.iter().any(|(m, _, p)| {
+            m == "Emulation.setUserAgentOverride"
+                && p.get("platform").and_then(Value::as_str) == Some("MacIntel")
+                && p.get("userAgentMetadata").is_none()
+        }));
         assert!(recorded.iter().any(|(m, _, _)| m == "Storage.setCookies"));
         assert!(recorded.iter().any(|(m, _, p)| {
             m == "Page.navigate"

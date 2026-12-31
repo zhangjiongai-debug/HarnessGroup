@@ -3558,15 +3558,22 @@ extension EndpointStore {
             initialURL: initialURL,
             client: client,
             preferredWorkerID: preferredWorker,
-            quicEnabled: quicAllowed
-        ) { [weak self] updatedState in
-            guard let self, self.selectedSessionID == sid else { return }
-            if let st = updatedState {
-                self.applyBrowserState(st, activateIfActive: st.active)
-            } else {
-                self.setBrowserController(.ai)
+            quicEnabled: quicAllowed,
+            onSynced: { [weak self] updatedState in
+                guard let self, self.selectedSessionID == sid else { return }
+                if let st = updatedState {
+                    self.applyBrowserState(st, activateIfActive: st.active)
+                } else {
+                    self.setBrowserController(.ai)
+                }
+            },
+            onClosed: { [weak self] in
+                self?.syncBrowserStreaming()
             }
-        }
+        )
+        // Pause background remote JPEG screencast while the local verification window is open
+        // so video frames do not compete with WebKit HTTPS proxy traffic on lossy NAT UDP links.
+        syncBrowserStreaming()
     }
 
     func endBrowserSession() {
@@ -3622,7 +3629,11 @@ extension EndpointStore {
     func syncBrowserStreaming() {
         let hasActiveBrowser = browserState?.active == true || hasPendingBrowserTakeover
         let visibleInInspector = showInspector && selectedInspectorTab == .browser
-        let shouldStream = isConnected && !selectedSessionID.isEmpty && hasActiveBrowser && (browserFloating || visibleInInspector)
+        let shouldStream = isConnected
+            && !selectedSessionID.isEmpty
+            && hasActiveBrowser
+            && !browserLocalAuthWindow.isVisible
+            && (browserFloating || visibleInInspector)
         if shouldStream {
             if browserStreamSessionID != selectedSessionID || browserStreamTask == nil {
                 startBrowserStream(sessionID: selectedSessionID)

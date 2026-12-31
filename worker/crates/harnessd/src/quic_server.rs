@@ -471,9 +471,16 @@ impl QuicDirectServer {
                 .try_into()
                 .map_err(|e| anyhow!("idle timeout: {e}"))?,
         ));
+        // Use BBR congestion control and generous flow-control windows so cross-border / NAT UDP
+        // paths with ~5-15% random packet loss do not collapse to a few KB/s under NewReno when
+        // multiplexing local WebView HTTPS proxy streams or sending browser screencast frames.
+        transport.congestion_controller_factory(Arc::new(quinn::congestion::BbrConfig::default()));
+        transport.stream_receive_window((4 * 1024 * 1024u32).into());
+        transport.receive_window((32 * 1024 * 1024u32).into());
+        transport.send_window(32 * 1024 * 1024);
         // Only fresh, single-packet drag previews use DATAGRAM. Never queue a video backlog.
         transport.datagram_send_buffer_size(interaction::MAX_REGION);
-        transport.max_concurrent_bidi_streams(256u32.into());
+        transport.max_concurrent_bidi_streams(512u32.into());
         server_config.transport_config(Arc::new(transport));
 
         let bind_addr: SocketAddr = listen_addr
@@ -1821,6 +1828,142 @@ async fn handle_port_forward_stream(
 // MARK: - Scenario 1B: Worker-Egress Forward Proxy & Auth State Sync for Local Verification WebView
 
 const MAX_AUTH_BUNDLE_BYTES: usize = 4 * 1024 * 1024;
+const PROXY_DNS_CACHE_TTL: Duration = Duration::from_secs(60);
+const PROXY_DNS_CACHE_MAX_ENTRIES: usize = 512;
+const PROXY_HALF_CLOSE_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
+
+type DnsCacheMap = HashMap<(String, u16), (std::time::Instant, Vec<SocketAddr>)>;
+static PROXY_DNS_CACHE: OnceLock<Mutex<DnsCacheMap>> = OnceLock::new();
+
+async fn resolve_proxy_host_cached(host: &str, port: u16) -> Result<Vec<SocketAddr>, (&'static str, String)> {
+    let cache = PROXY_DNS_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = (host.to_string(), port);
+    if let Ok(guard) = cache.lock() {
+        if let Some((ts, addrs)) = guard.get(&key) {
+            if ts.elapsed() < PROXY_DNS_CACHE_TTL && !addrs.is_empty() {
+                return Ok(addrs.clone());
+            }
+        }
+    }
+
+    let resolved: Vec<SocketAddr> = match tokio::time::timeout(
+        Duration::from_secs(6),
+        tokio::net::lookup_host((host, port)),
+    )
+    .await
+    {
+        Ok(Ok(addrs)) => addrs.collect(),
+        Ok(Err(e)) => return Err(("dns_failed", format!("cannot resolve {host}: {e}"))),
+        Err(_) => return Err(("dns_timeout", format!("DNS lookup timed out for {host}"))),
+    };
+
+    if !resolved.is_empty() {
+        if let Ok(mut guard) = cache.lock() {
+            if guard.len() >= PROXY_DNS_CACHE_MAX_ENTRIES {
+                guard.retain(|_, (ts, _)| ts.elapsed() < PROXY_DNS_CACHE_TTL);
+                if guard.len() >= PROXY_DNS_CACHE_MAX_ENTRIES {
+                    guard.clear();
+                }
+            }
+            guard.insert(key, (std::time::Instant::now(), resolved.clone()));
+        }
+    }
+    Ok(resolved)
+}
+
+/// Connects to candidate addresses using Happy-Eyeballs staggering (IPv4 preferred ahead of IPv6
+/// so cloud VMs without routed IPv6 egress never stall 10s on blackholed `AAAA` records).
+async fn connect_proxy_tcp_happy_eyeballs(addrs: &[SocketAddr]) -> std::io::Result<TcpStream> {
+    if addrs.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AddrNotAvailable,
+            "no candidate addresses",
+        ));
+    }
+    if addrs.len() == 1 {
+        return match tokio::time::timeout(Duration::from_secs(6), TcpStream::connect(addrs[0])).await {
+            Ok(res) => res,
+            Err(_) => Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "TCP connect timeout",
+            )),
+        };
+    }
+
+    let mut ordered = addrs.to_vec();
+    ordered.sort_by_key(|a| if a.is_ipv4() { 0u8 } else { 1u8 });
+
+    let mut set = tokio::task::JoinSet::new();
+    for (idx, addr) in ordered.into_iter().take(6).enumerate() {
+        set.spawn(async move {
+            if idx > 0 {
+                tokio::time::sleep(Duration::from_millis(220 * idx as u64)).await;
+            }
+            match tokio::time::timeout(Duration::from_secs(6), TcpStream::connect(addr)).await {
+                Ok(res) => res,
+                Err(_) => Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "TCP connect timeout",
+                )),
+            }
+        });
+    }
+
+    let mut last_err: Option<std::io::Error> = None;
+    while let Some(joined) = set.join_next().await {
+        match joined {
+            Ok(Ok(stream)) => {
+                set.abort_all();
+                return Ok(stream);
+            }
+            Ok(Err(e)) => last_err = Some(e),
+            Err(_) => {}
+        }
+    }
+    Err(last_err.unwrap_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::TimedOut, "no reachable address")
+    }))
+}
+
+async fn relay_stream_with_half_close_idle<R, W>(
+    mut reader: R,
+    mut writer: W,
+    peer_half_closed: Arc<AtomicBool>,
+    peer_closed_notify: Arc<tokio::sync::Notify>,
+) where
+    R: tokio::io::AsyncRead + Unpin,
+    W: tokio::io::AsyncWrite + Unpin,
+{
+    let mut buf = vec![0u8; 32 * 1024];
+    loop {
+        let read_res = if peer_half_closed.load(Ordering::Relaxed) {
+            match tokio::time::timeout(PROXY_HALF_CLOSE_IDLE_TIMEOUT, reader.read(&mut buf)).await {
+                Ok(res) => res,
+                Err(_) => break,
+            }
+        } else {
+            tokio::select! {
+                res = reader.read(&mut buf) => res,
+                _ = peer_closed_notify.notified() => {
+                    match tokio::time::timeout(PROXY_HALF_CLOSE_IDLE_TIMEOUT, reader.read(&mut buf)).await {
+                        Ok(res) => res,
+                        Err(_) => break,
+                    }
+                }
+            }
+        };
+        match read_res {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                if writer.write_all(&buf[..n]).await.is_err() {
+                    break;
+                }
+            }
+        }
+    }
+    peer_half_closed.store(true, Ordering::Relaxed);
+    peer_closed_notify.notify_waiters();
+}
 
 async fn handle_browser_proxy_stream(
     send: quinn::SendStream,
@@ -1834,7 +1977,7 @@ async fn handle_browser_proxy_stream(
 
 async fn handle_browser_proxy_stream_inner(
     mut send: quinn::SendStream,
-    mut recv: quinn::RecvStream,
+    recv: quinn::RecvStream,
     session_id: String,
     target_host: String,
     target_port: u16,
@@ -1862,28 +2005,10 @@ async fn handle_browser_proxy_stream_inner(
         }
     };
 
-    let resolved: Vec<SocketAddr> = match tokio::time::timeout(
-        Duration::from_secs(8),
-        tokio::net::lookup_host((clean_host.as_str(), target_port)),
-    )
-    .await
-    {
-        Ok(Ok(addrs)) => addrs.collect(),
-        Ok(Err(e)) => {
-            write_json_frame(
-                &mut send,
-                &StreamOpenAck::err("dns_failed", format!("cannot resolve {clean_host}: {e}")),
-            )
-            .await?;
-            let _ = send.finish();
-            return Ok(());
-        }
-        Err(_) => {
-            write_json_frame(
-                &mut send,
-                &StreamOpenAck::err("dns_timeout", format!("DNS lookup timed out for {clean_host}")),
-            )
-            .await?;
+    let resolved = match resolve_proxy_host_cached(&clean_host, target_port).await {
+        Ok(addrs) => addrs,
+        Err((code, msg)) => {
+            write_json_frame(&mut send, &StreamOpenAck::err(code, msg)).await?;
             let _ = send.finish();
             return Ok(());
         }
@@ -1908,49 +2033,36 @@ async fn handle_browser_proxy_stream_inner(
         return Ok(());
     }
 
-    let mut connected_tcp: Option<TcpStream> = None;
-    let mut last_err: Option<std::io::Error> = None;
-    for addr in allowed_addrs {
-        match tokio::time::timeout(Duration::from_secs(10), TcpStream::connect(addr)).await {
-            Ok(Ok(s)) => {
-                connected_tcp = Some(s);
-                break;
-            }
-            Ok(Err(e)) => last_err = Some(e),
-            Err(_) => {
-                last_err = Some(std::io::Error::new(
-                    std::io::ErrorKind::TimedOut,
-                    "TCP connect timeout",
-                ))
-            }
+    let tcp = match connect_proxy_tcp_happy_eyeballs(&allowed_addrs).await {
+        Ok(s) => s,
+        Err(e) => {
+            write_json_frame(
+                &mut send,
+                &StreamOpenAck::err(
+                    "connect_failed",
+                    format!("cannot connect to {clean_host}:{target_port}: {e}"),
+                ),
+            )
+            .await?;
+            let _ = send.finish();
+            return Ok(());
         }
-    }
-
-    let Some(tcp) = connected_tcp else {
-        let detail = last_err
-            .map(|e| e.to_string())
-            .unwrap_or_else(|| "no reachable address".to_string());
-        write_json_frame(
-            &mut send,
-            &StreamOpenAck::err(
-                "connect_failed",
-                format!("cannot connect to {clean_host}:{target_port}: {detail}"),
-            ),
-        )
-        .await?;
-        let _ = send.finish();
-        return Ok(());
     };
     let _ = tcp.set_nodelay(true);
     write_json_frame(&mut send, &StreamOpenAck::ok()).await?;
 
-    let (mut tcp_read, mut tcp_write) = tcp.into_split();
-    let quic_to_tcp = async {
-        let _ = tokio::io::copy(&mut recv, &mut tcp_write).await;
+    let (tcp_read, mut tcp_write) = tcp.into_split();
+    let half_closed = Arc::new(AtomicBool::new(false));
+    let half_notify = Arc::new(tokio::sync::Notify::new());
+
+    let hc1 = Arc::clone(&half_closed);
+    let hn1 = Arc::clone(&half_notify);
+    let quic_to_tcp = async move {
+        relay_stream_with_half_close_idle(recv, &mut tcp_write, hc1, hn1).await;
         let _ = tcp_write.shutdown().await;
     };
-    let tcp_to_quic = async {
-        let _ = tokio::io::copy(&mut tcp_read, &mut send).await;
+    let tcp_to_quic = async move {
+        relay_stream_with_half_close_idle(tcp_read, &mut send, half_closed, half_notify).await;
         let _ = send.finish();
     };
     let _ = tokio::join!(quic_to_tcp, tcp_to_quic);

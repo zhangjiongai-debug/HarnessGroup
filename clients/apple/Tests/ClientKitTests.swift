@@ -2384,6 +2384,19 @@ extension ClientKitTestRunner {
             preconditionFailure("Expected HTTP CONNECT parse")
         }
 
+        let plainHttpReq = Data(
+            "GET http://login.site.invalid:8080/step?from=tb HTTP/1.1\r\nHost: login.site.invalid:8080\r\nProxy-Connection: keep-alive\r\nAccept: */*\r\n\r\nBODY".utf8
+        )
+        if case .plainHttp(let pt, let rewritten) = BrowserLocalProxyCodec.parseHttpConnectRequest(plainHttpReq) {
+            precondition(pt.host == "login.site.invalid" && pt.port == 8080)
+            let text = String(data: rewritten, encoding: .utf8) ?? ""
+            precondition(text.hasPrefix("GET /step?from=tb HTTP/1.1\r\n"))
+            precondition(!text.lowercased().contains("proxy-connection:"))
+            precondition(text.hasSuffix("\r\n\r\nBODY"))
+        } else {
+            preconditionFailure("Expected plain HTTP proxy request parse")
+        }
+
         // 3. HTTPCookie <-> BrowserCookieParamDTO & Rust camelCase wire compatibility.
         // Note: Foundation caps cookie lifetimes to RFC 6265bis 400 days from now.
         let expDate = Date().addingTimeInterval(30 * 86_400)
@@ -2408,6 +2421,8 @@ extension ClientKitTestRunner {
         let bundle = BrowserAuthBundleDTO(
             url: "https://app.example.com/home",
             origin: "https://app.example.com",
+            userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
+            captchaUrl: "https://h5api.m.taobao.com/_____tmd_____/punish?x5secdata=test",
             cookies: [roundtrip],
             localStorage: ["token": "jwt-1"],
             sessionStorage: ["tab": "ok"]

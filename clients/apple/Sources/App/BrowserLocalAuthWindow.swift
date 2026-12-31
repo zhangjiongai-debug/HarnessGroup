@@ -13,6 +13,21 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
         case localFallback
     }
 
+    private static let authCacheStoreID = UUID(uuidString: "9F4A6D2E-7C1B-4E8A-B3D5-2A1E8F90C4B7")!
+    private static let safariAppNameForUserAgent = "Version/18.2 Safari/605.1.15"
+    /// Cookie-less pure static asset CDNs (on separate registrable domains from auth/API origins)
+    /// that serve multi-megabyte JS/CSS/font/image bundles. Allowing WebKit to fetch them directly
+    /// avoids round-tripping static assets across high-RTT NAT UDP tunnels while keeping 100% of
+    /// dynamic page, API, device-fingerprint, and captcha traffic on the Worker's exact egress IP.
+    private static let staticAssetCDNExcludedDomains: [String] = [
+        "alicdn.com",
+        "tbcdn.cn",
+        "mmcdn.cn",
+        "360buyimg.com",
+        "hdslb.com",
+        "xhscdn.com",
+    ]
+
     @Published var addressText: String
     @Published var pageTitle: String = "本地安全验证与登录"
     @Published var isLoading: Bool = true
@@ -22,15 +37,20 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
     @Published var proxyStatus: ProxyStatus = .preparing
     @Published var syncing: Bool = false
     @Published var errorMessage: String?
+    @Published var remoteCaptchaURL: String?
+    @Published var showCaptchaHelperBanner: Bool = false
+    @Published var viewingStandaloneCaptcha: Bool = false
     @Published fileprivate(set) var webView: WKWebView?
 
     let sessionID: String
     private let initialURLString: String
+    private var primaryTargetURLString: String
     private let bridge: QuicBrowserProxyBridge
     private let quicEnabled: Bool
     private let onSynced: (BrowserPageStateDTO?) -> Void
     private let onCancel: () -> Void
     private var observations: [NSKeyValueObservation] = []
+    private var captchaDetectTask: Task<Void, Never>?
     private var started = false
 
     init(
@@ -44,6 +64,7 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
         let normalized = Self.normalizeInitialURL(initialURL)
         self.sessionID = sessionID
         self.initialURLString = normalized
+        self.primaryTargetURLString = normalized
         self.addressText = normalized
         self.bridge = bridge
         self.quicEnabled = quicEnabled
@@ -72,12 +93,20 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
     }
 
     func tearDown() {
+        captchaDetectTask?.cancel()
+        captchaDetectTask = nil
         observations.removeAll()
+        let storeToClean = webView?.configuration.websiteDataStore
         webView?.navigationDelegate = nil
         webView?.uiDelegate = nil
         webView?.stopLoading()
         webView = nil
         bridge.stop()
+        if let store = storeToClean {
+            Task { @MainActor in
+                await Self.clearAuthStatePreservingHTTPDiskCache(in: store)
+            }
+        }
     }
 
     private func prepareWebView() async {
@@ -86,19 +115,32 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
 
         await bridge.start(quicEnabled: quicEnabled)
         let remoteSeed = await bridge.exportRemoteAuthState()
+        if let cap = remoteSeed.captchaUrl?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !cap.isEmpty, cap.hasPrefix("http://") || cap.hasPrefix("https://") {
+            remoteCaptchaURL = cap
+        }
 
-        let dataStore = WKWebsiteDataStore.nonPersistent()
+        // Dedicated data store that preserves WebKit's HTTP disk/memory cache across popups
+        // (so multi-MB SPA bundles load instantly from disk) while wiping prior cookies/storage.
+        let dataStore = WKWebsiteDataStore(forIdentifier: Self.authCacheStoreID)
+        await Self.clearAuthStatePreservingHTTPDiskCache(in: dataStore)
+
         if bridge.isDirectProxyActive,
            let port = NWEndpoint.Port(rawValue: bridge.localPort) {
             let endpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: port)
-            let proxyConfig = ProxyConfiguration(socksv5Proxy: endpoint)
+            // Use `httpCONNECTProxy` instead of `socksv5Proxy`: Apple's `nw_proxy_config_create_http_connect`
+            // explicitly advertises TCP-only relaying, preventing WebKit from attempting HTTP/3 QUIC
+            // (`Alt-Svc: h3=":443"`) via SOCKS5 UDP ASSOCIATE on sites like Taobao / Alibaba CDN.
+            var proxyConfig = ProxyConfiguration(httpCONNECTProxy: endpoint, tlsOptions: nil)
+            proxyConfig.excludedDomains = Self.staticAssetCDNExcludedDomains
             dataStore.proxyConfigurations = [proxyConfig]
             proxyStatus = .workerDirect(workerID: bridge.workerID, natPunched: bridge.isNatPunched)
         } else {
+            dataStore.proxyConfigurations = []
             proxyStatus = .localFallback
         }
 
-        // Pre-seed remote cookies (e.g. pre-login CSRF / captcha flow tickets) before navigation.
+        // Pre-seed remote cookies (e.g. pre-login CSRF / Baxia flow tickets) before navigation.
         let cookieStore = dataStore.httpCookieStore
         for param in remoteSeed.cookies {
             if let hc = param.toHTTPCookie() {
@@ -108,11 +150,23 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = dataStore
+        config.applicationNameForUserAgent = Self.safariAppNameForUserAgent
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
         config.defaultWebpagePreferences.allowsContentJavaScript = true
 
-        // Keep native Mac Safari/WebKit identity intact (do NOT spoof Chrome User-Agent on WebKit,
-        // as anti-bot scripts cross-check navigator.vendor / engine traits against UA).
+        if let seedScript = Self.buildStorageSeedScript(
+            origin: remoteSeed.origin,
+            localStorage: remoteSeed.localStorage,
+            sessionStorage: remoteSeed.sessionStorage
+        ) {
+            config.userContentController.addUserScript(
+                WKUserScript(source: seedScript, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+            )
+        }
+
+        // Keep native Mac Safari/WebKit identity intact (`Version/18.2 Safari/605.1.15` matches
+        // genuine JavaScriptCore + Apple Metal WebGL; upon sync, the remote Chromium tab adopts
+        // this exact UA so UA-bound tokens like Taobao `x5sec` / Cloudflare `cf_clearance` stay valid).
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.navigationDelegate = self
         wv.uiDelegate = self
@@ -123,9 +177,12 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
         let targetStr = (!remoteSeed.url.isEmpty && remoteSeed.url != "about:blank")
             ? Self.normalizeInitialURL(remoteSeed.url)
             : initialURLString
+        primaryTargetURLString = targetStr
         addressText = targetStr
-        if let url = URL(string: targetStr) {
-            wv.load(URLRequest(url: url))
+        if let url = Self.makeNavigableURL(targetStr) {
+            var req = URLRequest(url: url)
+            req.setValue("zh-CN,zh-Hans;q=0.9,en;q=0.8", forHTTPHeaderField: "Accept-Language")
+            wv.load(req)
         } else {
             isLoading = false
         }
@@ -178,10 +235,37 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
         guard let wv = webView else { return }
         let target = Self.normalizeInitialURL(addressText)
         addressText = target
-        if let url = URL(string: target) {
+        viewingStandaloneCaptcha = (target == remoteCaptchaURL)
+        if let url = Self.makeNavigableURL(target) {
             errorMessage = nil
-            wv.load(URLRequest(url: url))
+            var req = URLRequest(url: url)
+            req.setValue("zh-CN,zh-Hans;q=0.9,en;q=0.8", forHTTPHeaderField: "Accept-Language")
+            wv.load(req)
         }
+    }
+
+    func openStandaloneCaptcha() {
+        guard let wv = webView, let cap = remoteCaptchaURL, let url = Self.makeNavigableURL(cap) else { return }
+        errorMessage = nil
+        viewingStandaloneCaptcha = true
+        showCaptchaHelperBanner = false
+        addressText = cap
+        var req = URLRequest(url: url)
+        req.setValue("zh-CN,zh-Hans;q=0.9,en;q=0.8", forHTTPHeaderField: "Accept-Language")
+        if let referer = Self.makeNavigableURL(primaryTargetURLString)?.absoluteString {
+            req.setValue(referer, forHTTPHeaderField: "Referer")
+        }
+        wv.load(req)
+    }
+
+    func returnToPrimaryPage() {
+        guard let wv = webView, let url = Self.makeNavigableURL(primaryTargetURLString) else { return }
+        errorMessage = nil
+        viewingStandaloneCaptcha = false
+        addressText = primaryTargetURLString
+        var req = URLRequest(url: url)
+        req.setValue("zh-CN,zh-Hans;q=0.9,en;q=0.8", forHTTPHeaderField: "Accept-Language")
+        wv.load(req)
     }
 
     func goBack() { webView?.goBack() }
@@ -207,7 +291,13 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
 
         Task { @MainActor in
             do {
-                let bundle = await Self.captureAuthBundle(from: wv, fallbackURL: addressText)
+                let bundle = await Self.captureAuthBundle(
+                    from: wv,
+                    fallbackURL: addressText,
+                    primaryTargetURL: primaryTargetURLString,
+                    knownCaptchaURL: remoteCaptchaURL,
+                    viewingStandaloneCaptcha: viewingStandaloneCaptcha
+                )
                 let updatedState = try await bridge.importRemoteAuthState(bundle)
                 ClientDiag.log("browser_local_auth_synced", fields: [
                     "session_id": sessionID,
@@ -223,6 +313,81 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
                 errorMessage = "同步登录态失败：\(error.localizedDescription)"
             }
         }
+    }
+
+    private static func makeNavigableURL(_ raw: String) -> URL? {
+        if let direct = URL(string: raw) {
+            return direct
+        }
+        if let encoded = raw.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed) {
+            return URL(string: encoded)
+        }
+        return nil
+    }
+
+    private static func clearAuthStatePreservingHTTPDiskCache(in store: WKWebsiteDataStore) async {
+        let authTypes: Set<String> = [
+            WKWebsiteDataTypeCookies,
+            WKWebsiteDataTypeLocalStorage,
+            WKWebsiteDataTypeSessionStorage,
+            WKWebsiteDataTypeIndexedDBDatabases,
+            WKWebsiteDataTypeWebSQLDatabases,
+        ]
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            store.removeData(ofTypes: authTypes, modifiedSince: .distantPast) {
+                cont.resume()
+            }
+        }
+    }
+
+    private static func buildStorageSeedScript(
+        origin: String,
+        localStorage: [String: String],
+        sessionStorage: [String: String]
+    ) -> String? {
+        let cleanOrigin = origin.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanOrigin.isEmpty, (!localStorage.isEmpty || !sessionStorage.isEmpty) else {
+            return nil
+        }
+        let enc = JSONEncoder()
+        guard let origData = try? enc.encode(cleanOrigin),
+              let origJSON = String(data: origData, encoding: .utf8),
+              let lsData = try? enc.encode(localStorage),
+              let lsJSON = String(data: lsData, encoding: .utf8),
+              let ssData = try? enc.encode(sessionStorage),
+              let ssJSON = String(data: ssData, encoding: .utf8) else {
+            return nil
+        }
+        return """
+        (() => {
+          try {
+            if (!window.location || window.location.origin !== \(origJSON)) return;
+            const flag = "__hg_auth_seeded__";
+            if (window.sessionStorage && window.sessionStorage.getItem(flag) === "1") return;
+            const ls = \(lsJSON);
+            for (const [k, v] of Object.entries(ls)) {
+              try { if (window.localStorage.getItem(k) === null) window.localStorage.setItem(k, v); } catch (e) {}
+            }
+            const ss = \(ssJSON);
+            for (const [k, v] of Object.entries(ss)) {
+              try { if (window.sessionStorage.getItem(k) === null) window.sessionStorage.setItem(k, v); } catch (e) {}
+            }
+            try { window.sessionStorage.setItem(flag, "1"); } catch (e) {}
+          } catch (e) {}
+        })();
+        """
+    }
+
+    private static func isStandaloneCaptchaEndpoint(_ urlStr: String, knownCaptchaURL: String?) -> Bool {
+        let trimmed = urlStr.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return false }
+        if let cap = knownCaptchaURL, !cap.isEmpty, trimmed == cap {
+            return true
+        }
+        let lower = trimmed.lowercased()
+        return lower.contains("_____tmd_____/punish")
+            || lower.contains("/_____tmd_____/")
+            || lower.contains("sec.taobao.com/query.htm")
     }
 
     private static func setCookie(_ cookie: HTTPCookie, in store: WKHTTPCookieStore) async {
@@ -249,7 +414,13 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
         }
     }
 
-    private static func captureAuthBundle(from wv: WKWebView, fallbackURL: String) async -> BrowserAuthBundleDTO {
+    private static func captureAuthBundle(
+        from wv: WKWebView,
+        fallbackURL: String,
+        primaryTargetURL: String,
+        knownCaptchaURL: String?,
+        viewingStandaloneCaptcha: Bool
+    ) async -> BrowserAuthBundleDTO {
         let storageScript = #"""
         (() => {
           const read = (store) => {
@@ -258,7 +429,7 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
               if (!store) return out;
               for (let i = 0; i < store.length; i++) {
                 const k = store.key(i);
-                if (k !== null) out[k] = store.getItem(k) ?? "";
+                if (k !== null && k !== "__hg_auth_seeded__") out[k] = store.getItem(k) ?? "";
               }
             } catch (e) {}
             return out;
@@ -266,6 +437,7 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
           return JSON.stringify({
             href: (window.location && window.location.href) || "",
             origin: (window.location && window.location.origin) || "",
+            userAgent: (navigator && navigator.userAgent) || "",
             localStorage: read(window.localStorage),
             sessionStorage: read(window.sessionStorage)
           });
@@ -275,12 +447,14 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
         struct JsCapture: Decodable {
             var href: String?
             var origin: String?
+            var userAgent: String?
             var localStorage: [String: String]?
             var sessionStorage: [String: String]?
         }
 
         var finalURL = wv.url?.absoluteString ?? fallbackURL
         var origin = ""
+        var userAgent: String?
         var localStore: [String: String] = [:]
         var sessionStore: [String: String] = [:]
 
@@ -293,8 +467,20 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
             if let orig = parsed.origin, orig != "null", !orig.isEmpty {
                 origin = orig
             }
+            if let ua = parsed.userAgent?.trimmingCharacters(in: .whitespacesAndNewlines), !ua.isEmpty {
+                userAgent = ua
+            }
             localStore = parsed.localStorage ?? [:]
             sessionStore = parsed.sessionStorage ?? [:]
+        }
+
+        // If the user solved a standalone slider verification page (`_____tmd_____/punish`),
+        // restore `primaryTargetURL` so the remote Chromium tab reloads the actual target page
+        // using the newly minted `x5sec` clearance cookie instead of navigating to `/punish`.
+        if (viewingStandaloneCaptcha || isStandaloneCaptchaEndpoint(finalURL, knownCaptchaURL: knownCaptchaURL)),
+           !primaryTargetURL.isEmpty {
+            finalURL = primaryTargetURL
+            origin = ""
         }
 
         if origin.isEmpty,
@@ -314,6 +500,8 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
         return BrowserAuthBundleDTO(
             url: finalURL,
             origin: origin,
+            userAgent: userAgent,
+            captchaUrl: nil,
             cookies: mappedCookies,
             localStorage: localStore,
             sessionStorage: sessionStore
@@ -321,6 +509,39 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
     }
 
     // MARK: - WKNavigationDelegate & WKUIDelegate
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard remoteCaptchaURL != nil, !viewingStandaloneCaptcha else {
+            showCaptchaHelperBanner = false
+            return
+        }
+        captchaDetectTask?.cancel()
+        captchaDetectTask = Task { @MainActor [weak self, weak webView] in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            guard !Task.isCancelled, let self, let wv = webView,
+                  self.remoteCaptchaURL != nil, !self.viewingStandaloneCaptcha else { return }
+            let detectScript = #"""
+            (() => {
+              const vis = (el) => {
+                if (!el) return false;
+                const s = getComputedStyle(el);
+                if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+                const r = el.getBoundingClientRect();
+                return r.width > 4 && r.height > 4;
+              };
+              const nodes = document.querySelectorAll('#nc_1_n1z, .nc-container, .nc_scale, .baxia-dialog, [id*="baxia"], [class*="baxia" i], [class*="captcha" i], [id*="captcha" i], [class*="geetest" i], iframe[src*="punish"], iframe[src*="baxia"], iframe[src*="captcha"], iframe[src*="verify"], input[type="password"]');
+              for (const n of nodes) {
+                if (vis(n)) return "visible";
+              }
+              return "none";
+            })()
+            """#
+            let res = await Self.evaluateString(detectScript, in: wv)
+            if !Task.isCancelled {
+                self.showCaptchaHelperBanner = (res != "visible")
+            }
+        }
+    }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         let nsErr = error as NSError
@@ -421,6 +642,51 @@ struct BrowserLocalAuthContentView: View {
                 Divider()
             }
 
+            if model.viewingStandaloneCaptcha {
+                HStack(spacing: 8) {
+                    Image(systemName: "slider.horizontal.below.rectangle")
+                        .foregroundStyle(.blue)
+                    Text("当前正在独立滑块验证页，拖动滑块通过验证后可返回原网页查看，或直接点击右下角“已完成验证，同步并交还 AI”。")
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                    Spacer()
+                    Button("返回原网页") {
+                        model.returnToPrimaryPage()
+                    }
+                    .controlSize(.small)
+                    .buttonStyle(.bordered)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.blue.opacity(0.10))
+                Divider()
+            } else if model.showCaptchaHelperBanner, model.remoteCaptchaURL != nil {
+                HStack(spacing: 8) {
+                    Image(systemName: "shield.lefthalf.filled")
+                        .foregroundStyle(.blue)
+                    Text("远程浏览器中曾触发滑块验证。若当前页面已正常显示内容可直接点击右下角同步；若需手动完成该滑块验证可点击右侧打开。")
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                    Spacer()
+                    Button("打开滑块验证") {
+                        model.openStandaloneCaptcha()
+                    }
+                    .controlSize(.small)
+                    .buttonStyle(.borderedProminent)
+                    Button("关闭") {
+                        model.showCaptchaHelperBanner = false
+                    }
+                    .font(.caption)
+                    .buttonStyle(.borderless)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.blue.opacity(0.10))
+                Divider()
+            }
+
             ZStack {
                 if let wv = model.webView {
                     HostedAuthWebView(webView: wv)
@@ -491,6 +757,26 @@ struct BrowserLocalAuthContentView: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.caption, design: .monospaced))
                 .onSubmit { model.navigateToAddressBar() }
+
+            if model.remoteCaptchaURL != nil {
+                Button {
+                    if model.viewingStandaloneCaptcha {
+                        model.returnToPrimaryPage()
+                    } else {
+                        model.openStandaloneCaptcha()
+                    }
+                } label: {
+                    Label(
+                        model.viewingStandaloneCaptcha ? "返回原网页" : "滑块验证页",
+                        systemImage: model.viewingStandaloneCaptcha ? "arrow.uturn.backward" : "slider.horizontal.below.rectangle"
+                    )
+                }
+                .font(.caption2)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(model.webView == nil)
+                .help(model.viewingStandaloneCaptcha ? "返回验证前的原网页" : "直接打开远程浏览器中捕获的滑块验证挑战页")
+            }
 
             proxyBadge
         }
@@ -588,6 +874,7 @@ struct BrowserLocalAuthContentView: View {
 final class BrowserLocalAuthWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var activeModel: BrowserLocalAuthViewModel?
+    private var onClosedCallback: (() -> Void)?
 
     var isVisible: Bool { window?.isVisible ?? false }
 
@@ -597,7 +884,8 @@ final class BrowserLocalAuthWindowController: NSObject, NSWindowDelegate {
         client: HarnessConnectClient,
         preferredWorkerID: String,
         quicEnabled: Bool,
-        onSynced: @escaping (BrowserPageStateDTO?) -> Void
+        onSynced: @escaping (BrowserPageStateDTO?) -> Void,
+        onClosed: (() -> Void)? = nil
     ) {
         if let existing = window, existing.isVisible, activeModel?.sessionID == sessionID {
             NSApp.activate(ignoringOtherApps: true)
@@ -605,6 +893,7 @@ final class BrowserLocalAuthWindowController: NSObject, NSWindowDelegate {
             return
         }
         close()
+        self.onClosedCallback = onClosed
 
         let bridge = QuicBrowserProxyBridge(
             client: client,
@@ -656,18 +945,24 @@ final class BrowserLocalAuthWindowController: NSObject, NSWindowDelegate {
     func close() {
         let model = activeModel
         activeModel = nil
+        let closedHandler = onClosedCallback
+        onClosedCallback = nil
         let win = window
         window = nil
         win?.delegate = nil
         win?.orderOut(nil)
         win?.close()
         model?.tearDown()
+        closedHandler?()
     }
 
     func windowWillClose(_ notification: Notification) {
         let model = activeModel
         activeModel = nil
+        let closedHandler = onClosedCallback
+        onClosedCallback = nil
         window = nil
         model?.tearDown()
+        closedHandler?()
     }
 }

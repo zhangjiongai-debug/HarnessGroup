@@ -623,11 +623,11 @@ final class QuicDirectStream: @unchecked Sendable {
         let queue = DispatchQueue(label: "com.harnessgroup.quic.mux.\(UUID().uuidString)")
         let quicOptions = NWProtocolQUIC.Options(alpn: [alpn])
         quicOptions.direction = .bidirectional
-        quicOptions.initialMaxStreamsBidirectional = 128
+        quicOptions.initialMaxStreamsBidirectional = 256
         quicOptions.idleTimeout = 60_000
-        quicOptions.initialMaxStreamDataBidirectionalLocal = 8 * 1024 * 1024
-        quicOptions.initialMaxStreamDataBidirectionalRemote = 8 * 1024 * 1024
-        quicOptions.initialMaxData = 32 * 1024 * 1024
+        quicOptions.initialMaxStreamDataBidirectionalLocal = 16 * 1024 * 1024
+        quicOptions.initialMaxStreamDataBidirectionalRemote = 16 * 1024 * 1024
+        quicOptions.initialMaxData = 64 * 1024 * 1024
 
         let expectedPin = expectedCertSHA256.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let secOptions = quicOptions.securityProtocolOptions
@@ -675,7 +675,8 @@ final class QuicDirectStream: @unchecked Sendable {
         from mux: NWConnectionGroup,
         queue: DispatchQueue,
         header: QuicStreamOpenHeader,
-        timeoutSeconds: Double = 8.0
+        timeoutSeconds: Double = 10.0,
+        ackTimeoutSeconds: Double = 20.0
     ) async throws -> (QuicDirectStream, QuicStreamOpenAck) {
         guard let connection = NWConnection(from: mux) else {
             throw QuicDirectError.closed
@@ -737,6 +738,14 @@ final class QuicDirectStream: @unchecked Sendable {
         }
 
         let stream = QuicDirectStream(connection: connection, queue: queue, multiplex: nil, datagrams: nil)
+        let ackTimer = DispatchSource.makeTimerSource(queue: queue)
+        ackTimer.schedule(deadline: .now() + ackTimeoutSeconds)
+        ackTimer.setEventHandler {
+            stream.close()
+        }
+        ackTimer.resume()
+        defer { ackTimer.cancel() }
+
         do {
             let ack: QuicStreamOpenAck = try await withTaskCancellationHandler {
                 try await stream.writeJSONFrame(header)
