@@ -1083,3 +1083,65 @@ pub fn is_allowed_runtime_navigation_url(url: &str) -> bool {
 pub fn normalize_browser_url(raw: &str) -> Option<String> {
     validate_browser_url(raw).ok()
 }
+
+/// Checks whether a resolved target IP is safe for the browser forward proxy.
+/// Rejects loopback (`127.0.0.0/8`, `::1`, `0.0.0.0/8`) so web scripts cannot probe
+/// Worker-local ports (such as Chromium's random CDP port), as well as cloud metadata,
+/// link-local, unspecified, broadcast, and multicast addresses.
+pub fn is_allowed_browser_proxy_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => {
+            let o = v4.octets();
+            !(v4.is_loopback()
+                || v4.is_unspecified()
+                || v4.is_multicast()
+                || v4.is_broadcast()
+                || o[0] == 0
+                || is_blocked_metadata_ipv4(v4))
+        }
+        std::net::IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_allowed_browser_proxy_ip(std::net::IpAddr::V4(v4));
+            }
+            let segs = v6.segments();
+            let is_aws_imds = v6 == std::net::Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254);
+            let is_link_local = (segs[0] & 0xffc0) == 0xfe80;
+            !(v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || is_aws_imds
+                || is_link_local)
+        }
+    }
+}
+
+/// Validates and normalizes a `host:port` target requested over the browser forward proxy
+/// before DNS lookup. Post-DNS resolved addresses must also pass `is_allowed_browser_proxy_ip`.
+pub fn validate_browser_proxy_host(raw_host: &str, port: u16) -> Result<String, String> {
+    if port == 0 {
+        return Err("代理目标端口不能为 0".to_string());
+    }
+    let trimmed = strip_ipv6_brackets(raw_host.trim()).trim_end_matches('.');
+    if trimmed.is_empty()
+        || trimmed.len() > 253
+        || trimmed
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || matches!(c, '/' | '\\' | '@' | '?'))
+    {
+        return Err("无效的代理目标主机名".to_string());
+    }
+    let normalized = trimmed.to_ascii_lowercase();
+    if normalized == "localhost"
+        || normalized.ends_with(".localhost")
+        || is_blocked_metadata_host(&normalized)
+    {
+        return Err(format!("禁止代理访问本机回环或云元数据地址: {normalized}"));
+    }
+    if let Ok(ip) = normalized.parse::<std::net::IpAddr>() {
+        if !is_allowed_browser_proxy_ip(ip) {
+            return Err(format!("禁止代理访问受限 IP 地址: {ip}"));
+        }
+        return Ok(ip.to_string());
+    }
+    Ok(normalized)
+}

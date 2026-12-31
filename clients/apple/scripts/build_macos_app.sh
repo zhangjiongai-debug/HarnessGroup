@@ -78,7 +78,7 @@ compile_arch() {
         ${SDK_ARGS[@]+"${SDK_ARGS[@]}"} \
         ${PLUGIN_ARGS[@]+"${PLUGIN_ARGS[@]}"} \
         -target "${arch}-apple-macos14.0" \
-        -framework SwiftUI -framework AppKit -framework Security -framework CryptoKit \
+        -framework SwiftUI -framework AppKit -framework WebKit -framework Network -framework Security -framework CryptoKit \
         $SOURCES \
         -o "$out_bin"
 }
@@ -96,7 +96,13 @@ else
 fi
 
 chmod +x "$APP_BUNDLE/Contents/MacOS/HarnessGroup"
-xcrun swift "$APP_ROOT/scripts/AppIcon.swift" "$APP_ROOT/Resources/HarnessGroup.png" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+TMPDIR="$BUILD_DIR/tmp" xcrun swiftc \
+    -module-cache-path "$BUILD_DIR/module-cache" \
+    ${SDK_ARGS[@]+"${SDK_ARGS[@]}"} \
+    -target "$(uname -m)-apple-macos14.0" \
+    "$APP_ROOT/scripts/AppIcon.swift" \
+    -o "$BUILD_DIR/AppIconGen"
+"$BUILD_DIR/AppIconGen" "$APP_ROOT/Resources/HarnessGroup.png" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 cp "$APP_ROOT/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${APP_VERSION}" "$APP_BUNDLE/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${APP_BUILD}" "$APP_BUNDLE/Contents/Info.plist"

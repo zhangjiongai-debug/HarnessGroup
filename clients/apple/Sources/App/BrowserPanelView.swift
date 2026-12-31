@@ -400,6 +400,18 @@ struct BrowserPanelView: View {
                 .help("重新弹出悬浮窗口进行操作")
             }
 
+            if page != nil || store.hasPendingBrowserTakeover {
+                Button {
+                    store.openLocalBrowserAuth()
+                } label: {
+                    Label("本地窗口验证", systemImage: "checkmark.shield")
+                }
+                .font(.caption)
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .help("在本地零延迟窗口中通过工作节点代理完成滑块验证或登录，完成后自动同步回 AI")
+            }
+
             Button(userControls ? "交还 AI" : "接管") {
                 store.setBrowserController(userControls ? .ai : .user)
             }
@@ -431,11 +443,20 @@ struct BrowserPanelView: View {
             Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
             Text(reason).font(.caption).lineLimit(2)
             Spacer(minLength: 6)
+            Button("本地窗口验证（零延迟）") {
+                store.openLocalBrowserAuth()
+            }
+            .controlSize(.small)
+            .buttonStyle(.borderedProminent)
+            .tint(.green)
+            .fixedSize()
+            .help("打开本地原生浏览器窗口（通过工作节点代理保持 IP 一致），丝滑完成滑块或登录后同步给 AI")
+
             Button("完成，交还给 AI") {
                 store.setBrowserController(.ai)
             }
             .controlSize(.small)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .fixedSize()
         }
         .padding(.horizontal, 10)

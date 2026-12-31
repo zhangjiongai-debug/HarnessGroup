@@ -315,6 +315,7 @@ struct ClientKitTestRunner {
         try testNatPunchStunCodecAndDTO()
         try testBrowserDeltaCodecCompositorAndStats()
         testBrowserPathQuality()
+        try testBrowserLocalAuthProxyCodecAndCookies()
         try testDiagnosticsExportAndBundle()
         // 1. Verify Connect v1 5-byte streaming envelope round-trip across arbitrary byte boundaries.
         let eventJSON = """
@@ -2329,5 +2330,93 @@ extension ClientKitTestRunner {
         precondition(decodedPtrState.pointerKind == "click" && decodedPtrState.pointerActor == "ai")
         precondition(decodedPtrState.pointerSeq == 9)
         print("Browser delta codec, compositor & stats tests passed!")
+    }
+
+    static func testBrowserLocalAuthProxyCodecAndCookies() throws {
+        // 1. SOCKS5 greeting & fragmented CONNECT parsing (Domain, IPv4, IPv6).
+        precondition(BrowserLocalProxyCodec.parseSocks5Greeting(Data([0x05])) == nil)
+        let g1 = BrowserLocalProxyCodec.parseSocks5Greeting(Data([0x05, 0x02, 0x02, 0x00]))
+        precondition(g1?.supportsNoAuth == true && g1?.consumed == 4)
+        let gDeny = BrowserLocalProxyCodec.parseSocks5Greeting(Data([0x05, 0x01, 0x02]))
+        precondition(gDeny?.supportsNoAuth == false && gDeny?.consumed == 3)
+
+        var domainReq = Data([0x05, 0x01, 0x00, 0x03])
+        let hostBytes = Array("passport.example.com".utf8)
+        domainReq.append(UInt8(hostBytes.count))
+        domainReq.append(contentsOf: hostBytes)
+        domainReq.append(contentsOf: [0x01, 0xBB]) // 443
+        domainReq.append(contentsOf: [0x16, 0x03]) // trailing TLS ClientHello prefix
+        precondition(BrowserLocalProxyCodec.parseSocks5Request(domainReq.prefix(6)) == .needMoreData)
+        if case .connect(let t, let consumed) = BrowserLocalProxyCodec.parseSocks5Request(domainReq) {
+            precondition(t.host == "passport.example.com" && t.port == 443)
+            precondition(domainReq.count - consumed == 2)
+        } else {
+            preconditionFailure("Expected SOCKS5 domain connect")
+        }
+
+        let ipv4Req = Data([0x05, 0x01, 0x00, 0x01, 93, 184, 216, 34, 0x1F, 0x90]) // 8080
+        precondition(
+            BrowserLocalProxyCodec.parseSocks5Request(ipv4Req)
+                == .connect(.init(host: "93.184.216.34", port: 8080), consumed: 10)
+        )
+
+        var ipv6Req = Data([0x05, 0x01, 0x00, 0x04])
+        ipv6Req.append(contentsOf: [0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
+        ipv6Req.append(contentsOf: [0x01, 0xBB])
+        if case .connect(let t6, let consumed6) = BrowserLocalProxyCodec.parseSocks5Request(ipv6Req) {
+            precondition(t6.host == "2001:db8::1" && t6.port == 443 && consumed6 == 22)
+        } else {
+            preconditionFailure("Expected SOCKS5 IPv6 connect")
+        }
+
+        let udpAssocReq = Data([0x05, 0x03, 0x00, 0x01, 0, 0, 0, 0, 0, 0])
+        precondition(BrowserLocalProxyCodec.parseSocks5Request(udpAssocReq) == .unsupportedCommand)
+
+        // 2. HTTP CONNECT parsing with pipelined TLS bytes.
+        let partialHttp = Data("CONNECT verify.site.invalid:8443 HTTP/1.1\r\nHost: verify.site.invalid\r\n".utf8)
+        precondition(BrowserLocalProxyCodec.parseHttpConnectRequest(partialHttp) == .needMoreData)
+        var fullHttp = partialHttp
+        fullHttp.append(Data("\r\nTLS_HELLO".utf8))
+        if case .connect(let ht, let trailing) = BrowserLocalProxyCodec.parseHttpConnectRequest(fullHttp) {
+            precondition(ht.host == "verify.site.invalid" && ht.port == 8443)
+            precondition(String(data: trailing, encoding: .utf8) == "TLS_HELLO")
+        } else {
+            preconditionFailure("Expected HTTP CONNECT parse")
+        }
+
+        // 3. HTTPCookie <-> BrowserCookieParamDTO & Rust camelCase wire compatibility.
+        // Note: Foundation caps cookie lifetimes to RFC 6265bis 400 days from now.
+        let expDate = Date().addingTimeInterval(30 * 86_400)
+        let dto = BrowserCookieParamDTO(
+            name: "SESSDATA",
+            value: "abc_123",
+            domain: ".bilibili.com",
+            path: "/",
+            secure: true,
+            httpOnly: true,
+            sameSite: "Lax",
+            expires: expDate.timeIntervalSince1970,
+            hostOnly: false
+        )
+        let hc = dto.toHTTPCookie()!
+        precondition(hc.name == "SESSDATA" && hc.value == "abc_123" && hc.isSecure && hc.isHTTPOnly)
+        let roundtrip = BrowserCookieParamDTO(httpCookie: hc)!
+        precondition(roundtrip.name == "SESSDATA" && roundtrip.secure && roundtrip.httpOnly && !roundtrip.hostOnly)
+        precondition(roundtrip.sameSite == "Lax")
+        precondition(abs((roundtrip.expires ?? 0) - expDate.timeIntervalSince1970) < 2.0)
+
+        let bundle = BrowserAuthBundleDTO(
+            url: "https://app.example.com/home",
+            origin: "https://app.example.com",
+            cookies: [roundtrip],
+            localStorage: ["token": "jwt-1"],
+            sessionStorage: ["tab": "ok"]
+        )
+        let jsonBytes = try JSONEncoder().encode(bundle)
+        let jsonObj = try JSONSerialization.jsonObject(with: jsonBytes) as? [String: Any]
+        precondition(jsonObj?["localStorage"] != nil && jsonObj?["sessionStorage"] != nil)
+        let decoded = try JSONDecoder().decode(BrowserAuthBundleDTO.self, from: jsonBytes)
+        precondition(decoded == bundle)
+        print("Browser local auth proxy codec & cookie roundtrip tests passed!")
     }
 }

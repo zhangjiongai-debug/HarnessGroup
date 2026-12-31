@@ -9,7 +9,10 @@ mod memory;
 pub mod workspace;
 pub mod workspace_actions;
 
-pub use harness_tools::browser::{BrowserManager, BrowserPointerEvent};
+pub use harness_tools::browser::{
+    is_allowed_browser_proxy_ip, validate_browser_proxy_host, BrowserAuthBundle,
+    BrowserCookieParam, BrowserManager, BrowserPointerEvent,
+};
 pub use workspace_actions::execute_workspace_action;
 
 use std::sync::Arc;

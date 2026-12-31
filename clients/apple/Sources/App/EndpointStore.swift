@@ -481,6 +481,7 @@ final class EndpointStore: ObservableObject {
     }
     let browserFrames = RemoteBrowserFrameModel()
     let browserWindow = BrowserWindowController()
+    let browserLocalAuthWindow = BrowserLocalAuthWindowController()
     private var browserHost: BrowserHost = .none
     private var browserPrevInspector: (show: Bool, tab: InspectorTab)?
     private var browserStreamTask: Task<Void, Never>?
@@ -1579,6 +1580,7 @@ final class EndpointStore: ObservableObject {
         goalCondition = (goals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalCondition).flatMap { $0.isEmpty ? nil : $0 }
         goalStatus = .unspecified
         stopBrowserStream()
+        browserLocalAuthWindow.close()
         browserWindow.hide()
         browserHost = .none
         browserPrevInspector = nil
@@ -3535,7 +3537,40 @@ extension EndpointStore {
         refreshBrowserHost(animated: true)
     }
 
+    /// Opens a native local `WKWebView` window routed through the Worker's QUIC forward proxy
+    /// so slider CAPTCHAs and logins run locally at 0ms display latency with the Worker's egress IP.
+    func openLocalBrowserAuth() {
+        guard let client = activeClient, isConnected, !selectedSessionID.isEmpty else { return }
+        let sid = selectedSessionID
+        let initialURL = browserState?.url ?? ""
+        let preferredWorker = resolvePreferredBrowserWorkerID()
+        let quicAllowed = isQuicDirectEnabled(for: selectedEndpointID)
+
+        if browserState?.controller != .user {
+            setBrowserController(.user)
+        }
+        if browserFloating {
+            dismissBrowserFloat()
+        }
+
+        browserLocalAuthWindow.present(
+            sessionID: sid,
+            initialURL: initialURL,
+            client: client,
+            preferredWorkerID: preferredWorker,
+            quicEnabled: quicAllowed
+        ) { [weak self] updatedState in
+            guard let self, self.selectedSessionID == sid else { return }
+            if let st = updatedState {
+                self.applyBrowserState(st, activateIfActive: st.active)
+            } else {
+                self.setBrowserController(.ai)
+            }
+        }
+    }
+
     func endBrowserSession() {
+        browserLocalAuthWindow.close()
         browserWindow.hide()
         browserHostActive = false
         browserHost = .none

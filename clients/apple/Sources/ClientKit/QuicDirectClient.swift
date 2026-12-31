@@ -154,9 +154,10 @@ enum QuicDirectError: LocalizedError {
     }
 }
 
-fileprivate struct QuicStreamOpenHeader: Encodable, Sendable {
+struct QuicStreamOpenHeader: Encodable, Sendable {
     let token: String
     let kind: String
+    var subkind: String?
     var session_id: String?
     var artifact_id: String?
     var offset: UInt64?
@@ -171,7 +172,7 @@ fileprivate struct QuicStreamOpenHeader: Encodable, Sendable {
     var supports_scaled_viewport: Bool?
 }
 
-fileprivate struct QuicStreamOpenAck: Decodable, Sendable {
+struct QuicStreamOpenAck: Decodable, Sendable {
     let ok: Bool
     let code: String?
     let error: String?
@@ -209,7 +210,7 @@ final class QuicDirectStream: @unchecked Sendable {
         self.queue = queue
     }
 
-    fileprivate static func open(
+    static func open(
         info: QuicDirectInfoDTO,
         header: QuicStreamOpenHeader,
         localPort: UInt16? = nil,
@@ -532,6 +533,229 @@ final class QuicDirectStream: @unchecked Sendable {
 
         connected = true
         return QuicDirectStream(connection: connection, queue: queue, multiplex: group, datagrams: datagrams)
+    }
+
+    /// Establishes a single certificate-pinned `NWConnectionGroup` over which dozens of concurrent
+    /// bidirectional QUIC streams (e.g. local authentication WebView HTTPS requests) can be opened 0-RTT.
+    static func openMultiplexGroup(
+        info: QuicDirectInfoDTO,
+        localPort: UInt16? = nil,
+        connectTimeoutSeconds: Double = 4.5
+    ) async throws -> (NWConnectionGroup, DispatchQueue, String) {
+        let candidates = prioritizedAddresses(info.addrs)
+        guard !candidates.isEmpty else { throw QuicDirectError.noReachableAddress }
+        let alpn = info.alpn.isEmpty ? "harness-quic/1" : info.alpn
+        let certPin = info.certSha256
+
+        var assignedLocalPortUsed = false
+        let candidateSpecs: [(host: String, port: NWEndpoint.Port, pinnedPort: UInt16?)] = candidates.map { host, port in
+            if let localPort, !assignedLocalPortUsed, !StunCodec.isPrivateOrLoopbackHost(host) {
+                assignedLocalPortUsed = true
+                return (host, port, localPort)
+            }
+            return (host, port, nil)
+        }
+
+        enum GroupOutcome: @unchecked Sendable {
+            case ready(NWConnectionGroup, DispatchQueue, String)
+            case failed(Error)
+        }
+
+        return try await withThrowingTaskGroup(of: GroupOutcome.self) { taskGroup in
+            for spec in candidateSpecs {
+                taskGroup.addTask {
+                    let startedAt = Date()
+                    do {
+                        try Task.checkCancellation()
+                        do {
+                            let (mux, q) = try await dialMultiplexGroup(
+                                host: spec.host,
+                                port: spec.port,
+                                alpn: alpn,
+                                expectedCertSHA256: certPin,
+                                localPort: spec.pinnedPort,
+                                timeoutSeconds: connectTimeoutSeconds
+                            )
+                            return .ready(mux, q, spec.host)
+                        } catch {
+                            let remaining = connectTimeoutSeconds - Date().timeIntervalSince(startedAt)
+                            if spec.pinnedPort != nil, remaining > 0.8, !Task.isCancelled {
+                                let (mux, q) = try await dialMultiplexGroup(
+                                    host: spec.host,
+                                    port: spec.port,
+                                    alpn: alpn,
+                                    expectedCertSHA256: certPin,
+                                    localPort: nil,
+                                    timeoutSeconds: remaining
+                                )
+                                return .ready(mux, q, spec.host)
+                            }
+                            throw error
+                        }
+                    } catch {
+                        return .failed(error)
+                    }
+                }
+            }
+
+            var lastError: Error = QuicDirectError.noReachableAddress
+            while let outcome = try await taskGroup.next() {
+                switch outcome {
+                case .ready(let mux, let q, let host):
+                    taskGroup.cancelAll()
+                    return (mux, q, host)
+                case .failed(let err):
+                    lastError = err
+                }
+            }
+            throw lastError
+        }
+    }
+
+    private static func dialMultiplexGroup(
+        host: String,
+        port: NWEndpoint.Port,
+        alpn: String,
+        expectedCertSHA256: String,
+        localPort: UInt16?,
+        timeoutSeconds: Double
+    ) async throws -> (NWConnectionGroup, DispatchQueue) {
+        let queue = DispatchQueue(label: "com.harnessgroup.quic.mux.\(UUID().uuidString)")
+        let quicOptions = NWProtocolQUIC.Options(alpn: [alpn])
+        quicOptions.direction = .bidirectional
+        quicOptions.initialMaxStreamsBidirectional = 128
+        quicOptions.idleTimeout = 60_000
+        quicOptions.initialMaxStreamDataBidirectionalLocal = 8 * 1024 * 1024
+        quicOptions.initialMaxStreamDataBidirectionalRemote = 8 * 1024 * 1024
+        quicOptions.initialMaxData = 32 * 1024 * 1024
+
+        let expectedPin = expectedCertSHA256.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let secOptions = quicOptions.securityProtocolOptions
+        sec_protocol_options_set_verify_block(secOptions, { _, trust, complete in
+            let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
+            guard let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate],
+                  let leaf = chain.first else {
+                complete(false)
+                return
+            }
+            let der = SecCertificateCopyData(leaf) as Data
+            let digest = SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
+            complete(!expectedPin.isEmpty && digest == expectedPin)
+        }, queue)
+
+        let params = NWParameters(quic: quicOptions)
+        if let localPort,
+           let nwLocalPort = NWEndpoint.Port(rawValue: localPort),
+           !(host == "127.0.0.1" || host == "::1" || host == "localhost")
+        {
+            params.allowLocalEndpointReuse = true
+            params.requiredLocalEndpoint = NWEndpoint.hostPort(
+                host: host.contains(":") ? .ipv6(.any) : .ipv4(.any),
+                port: nwLocalPort
+            )
+        }
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: port)
+        let mux = NWConnectionGroup(with: NWMultiplexGroup(to: endpoint), using: params)
+        do {
+            try await withTaskCancellationHandler {
+                try await startGroup(mux, on: queue, timeout: timeoutSeconds)
+            } onCancel: {
+                mux.cancel()
+            }
+            return (mux, queue)
+        } catch {
+            mux.cancel()
+            throw error
+        }
+    }
+
+    /// Opens an individual bidirectional QUIC stream on an existing `NWConnectionGroup`.
+    /// Closing the returned `QuicDirectStream` cancels only this substream, leaving `mux` alive.
+    static func openSubstream(
+        from mux: NWConnectionGroup,
+        queue: DispatchQueue,
+        header: QuicStreamOpenHeader,
+        timeoutSeconds: Double = 8.0
+    ) async throws -> (QuicDirectStream, QuicStreamOpenAck) {
+        guard let connection = NWConnection(from: mux) else {
+            throw QuicDirectError.closed
+        }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+                final class SubstreamOnceGate: @unchecked Sendable {
+                    private let lock = NSLock()
+                    private var finished = false
+                    func claim() -> Bool {
+                        lock.lock()
+                        defer { lock.unlock() }
+                        guard !finished else { return false }
+                        finished = true
+                        return true
+                    }
+                }
+                let gate = SubstreamOnceGate()
+                let timer = DispatchSource.makeTimerSource(queue: queue)
+                timer.schedule(deadline: .now() + timeoutSeconds)
+                timer.setEventHandler {
+                    if gate.claim() {
+                        connection.stateUpdateHandler = nil
+                        connection.cancel()
+                        cont.resume(throwing: QuicDirectError.handshakeTimeout)
+                    }
+                }
+                timer.resume()
+
+                connection.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready:
+                        if gate.claim() {
+                            timer.cancel()
+                            connection.stateUpdateHandler = nil
+                            cont.resume()
+                        }
+                    case .failed(let err):
+                        if gate.claim() {
+                            timer.cancel()
+                            connection.stateUpdateHandler = nil
+                            connection.cancel()
+                            cont.resume(throwing: err)
+                        }
+                    case .cancelled:
+                        if gate.claim() {
+                            timer.cancel()
+                            connection.stateUpdateHandler = nil
+                            cont.resume(throwing: QuicDirectError.closed)
+                        }
+                    default:
+                        break
+                    }
+                }
+                connection.start(queue: queue)
+            }
+        } onCancel: {
+            connection.cancel()
+        }
+
+        let stream = QuicDirectStream(connection: connection, queue: queue, multiplex: nil, datagrams: nil)
+        do {
+            let ack: QuicStreamOpenAck = try await withTaskCancellationHandler {
+                try await stream.writeJSONFrame(header)
+                return try await stream.readJSONFrame(maxLength: 64 * 1024)
+            } onCancel: {
+                stream.close()
+            }
+            if !ack.ok {
+                stream.close()
+                throw QuicDirectError.rejected(
+                    code: ack.code ?? "rejected",
+                    message: ack.error ?? "stream rejected"
+                )
+            }
+            return (stream, ack)
+        } catch {
+            stream.close()
+            throw error
+        }
     }
 
     func close() {

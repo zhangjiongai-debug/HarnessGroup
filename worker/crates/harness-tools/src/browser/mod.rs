@@ -13,18 +13,57 @@ use harness_proto::harness::v1::{
     BrowserCapabilities, BrowserCommand, BrowserCommandKind, BrowserController, BrowserInputEvent,
     BrowserInputKind, BrowserPageState, BrowserStreamEvent,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::process::Child;
 use tokio::sync::{Mutex, Notify};
 use tokio_util::sync::CancellationToken;
 
 use self::cdp::{BrowserLauncher, CdpConnection, CdpError};
+pub use self::snapshot::{is_allowed_browser_proxy_ip, validate_browser_proxy_host};
 use self::snapshot::{
     focus_script, is_allowed_runtime_navigation_url, key_events, locate_point_script, locate_script,
     named_key, ua_metadata, ua_platform, validate_browser_url, BrowserSafety, BrowserSnapshot,
     ACCEPT_LANGUAGE, SAME_TAB_SCRIPT, SNAPSHOT_SCRIPT, STEALTH_SCRIPT,
 };
+
+pub const IMPORT_AUTH_EDIT_COMMAND: &str = "import_auth_state";
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserCookieParam {
+    pub name: String,
+    pub value: String,
+    #[serde(default)]
+    pub domain: String,
+    #[serde(default)]
+    pub path: String,
+    #[serde(default)]
+    pub secure: bool,
+    #[serde(default)]
+    pub http_only: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub same_site: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<f64>,
+    #[serde(default)]
+    pub host_only: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserAuthBundle {
+    #[serde(default)]
+    pub url: String,
+    #[serde(default)]
+    pub origin: String,
+    #[serde(default)]
+    pub cookies: Vec<BrowserCookieParam>,
+    #[serde(default)]
+    pub local_storage: HashMap<String, String>,
+    #[serde(default)]
+    pub session_storage: HashMap<String, String>,
+}
 
 pub type BrowserStreamSink = Arc<dyn Fn(BrowserStreamEvent) + Send + Sync>;
 
@@ -1510,6 +1549,353 @@ impl BrowserManager {
         }
     }
 
+    /// Exports the session's current URL and Chromium cookies so the local authentication
+    /// WebView can pre-seed existing CSRF / pre-login flow cookies before loading the page.
+    pub async fn export_auth_state(&self, session_id: &str) -> Result<BrowserAuthBundle, CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.export_auth_state(session_id)).await;
+        }
+        let (conn, cdp_sid, current_url) = {
+            let guard = self.inner.lock().await;
+            let Some(page) = guard.pages.get(session_id) else {
+                return Ok(BrowserAuthBundle::default());
+            };
+            let Some(conn) = guard.connection.clone() else {
+                return Ok(BrowserAuthBundle {
+                    url: page.url.clone(),
+                    ..Default::default()
+                });
+            };
+            (conn, page.cdp_session_id.clone(), page.url.clone())
+        };
+
+        let raw = match conn
+            .send(
+                "Network.getAllCookies",
+                json!({}),
+                Some(&cdp_sid),
+                Duration::from_secs(8),
+            )
+            .await
+        {
+            Ok(val) => val,
+            Err(_) => conn
+                .send(
+                    "Storage.getCookies",
+                    json!({}),
+                    Some(&cdp_sid),
+                    Duration::from_secs(8),
+                )
+                .await
+                .unwrap_or_else(|_| json!({})),
+        };
+
+        let mut cookies = Vec::new();
+        if let Some(arr) = raw.get("cookies").and_then(Value::as_array) {
+            for item in arr {
+                let name = item
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                let domain = item
+                    .get("domain")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                if name.is_empty() || domain.is_empty() {
+                    continue;
+                }
+                let value = item
+                    .get("value")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                let path = item
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .filter(|p| !p.is_empty())
+                    .unwrap_or("/")
+                    .to_string();
+                let secure = item.get("secure").and_then(Value::as_bool).unwrap_or(false);
+                let http_only = item
+                    .get("httpOnly")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                let is_session = item
+                    .get("session")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                let expires = if is_session {
+                    None
+                } else {
+                    item.get("expires")
+                        .and_then(Value::as_f64)
+                        .filter(|v| v.is_finite() && *v > 0.0)
+                };
+                let same_site = item
+                    .get("sameSite")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(String::from);
+                cookies.push(BrowserCookieParam {
+                    name: name.to_string(),
+                    value,
+                    host_only: !domain.starts_with('.'),
+                    domain: domain.to_string(),
+                    path,
+                    secure,
+                    http_only,
+                    same_site,
+                    expires,
+                });
+            }
+        }
+
+        let origin = reqwest::Url::parse(&current_url)
+            .ok()
+            .filter(|u| matches!(u.scheme(), "http" | "https"))
+            .map(|u| u.origin().ascii_serialization())
+            .unwrap_or_default();
+
+        Ok(BrowserAuthBundle {
+            url: current_url,
+            origin,
+            cookies,
+            local_storage: HashMap::new(),
+            session_storage: HashMap::new(),
+        })
+    }
+
+    /// Imports cookies and Web Storage captured from the user's local authentication WebView,
+    /// navigates or reloads to apply the authenticated state, and hands control back to AI.
+    pub async fn import_auth_state(
+        self: &Arc<Self>,
+        session_id: &str,
+        bundle: BrowserAuthBundle,
+    ) -> Result<BrowserPageState, CdpError> {
+        if let Some(inst) = self.instance_for_session(session_id).await {
+            return Box::pin(inst.import_auth_state(session_id, bundle)).await;
+        }
+        let page = self.ensure_page(session_id).await?;
+        let conn = self.conn().await?;
+        let cdp_sid = page.cdp_session_id.clone();
+
+        let cdp_cookies: Vec<Value> = bundle
+            .cookies
+            .iter()
+            .filter_map(build_cdp_cookie_param)
+            .collect();
+        let mut applied_cookies = 0usize;
+        if !cdp_cookies.is_empty() {
+            if conn
+                .send(
+                    "Storage.setCookies",
+                    json!({ "cookies": cdp_cookies }),
+                    Some(&cdp_sid),
+                    Duration::from_secs(10),
+                )
+                .await
+                .is_ok()
+            {
+                applied_cookies = cdp_cookies.len();
+            } else {
+                for ck in &cdp_cookies {
+                    if conn
+                        .send(
+                            "Network.setCookie",
+                            ck.clone(),
+                            Some(&cdp_sid),
+                            Duration::from_secs(5),
+                        )
+                        .await
+                        .is_ok()
+                    {
+                        applied_cookies += 1;
+                    }
+                }
+            }
+        }
+
+        let target_url = {
+            let candidate = bundle.url.trim();
+            if !candidate.is_empty()
+                && !candidate.eq_ignore_ascii_case("about:blank")
+                && is_allowed_runtime_navigation_url(candidate)
+            {
+                Some(candidate.to_string())
+            } else if !page.url.is_empty() && !page.url.eq_ignore_ascii_case("about:blank") {
+                Some(page.url.clone())
+            } else {
+                None
+            }
+        };
+
+        let storage_origin = {
+            let explicit = bundle.origin.trim();
+            if let Ok(u) = reqwest::Url::parse(explicit) {
+                if matches!(u.scheme(), "http" | "https") {
+                    Some(u.origin().ascii_serialization())
+                } else {
+                    None
+                }
+            } else if let Some(ref u_str) = target_url {
+                reqwest::Url::parse(u_str)
+                    .ok()
+                    .filter(|u| matches!(u.scheme(), "http" | "https"))
+                    .map(|u| u.origin().ascii_serialization())
+            } else {
+                None
+            }
+        };
+
+        let storage_script = storage_origin.as_deref().and_then(|orig| {
+            build_storage_injection_script(orig, &bundle.local_storage, &bundle.session_storage)
+        });
+
+        let mut temp_script_id: Option<String> = None;
+        if let Some(ref script) = storage_script {
+            if let Ok(res) = conn
+                .send(
+                    "Page.addScriptToEvaluateOnNewDocument",
+                    json!({ "source": script }),
+                    Some(&cdp_sid),
+                    Duration::from_secs(5),
+                )
+                .await
+            {
+                temp_script_id = res
+                    .get("identifier")
+                    .and_then(Value::as_str)
+                    .map(String::from);
+            }
+        }
+
+        if let Some(ref nav_url) = target_url {
+            if nav_url == &page.url {
+                let _ = conn
+                    .send(
+                        "Page.reload",
+                        json!({}),
+                        Some(&cdp_sid),
+                        BROWSER_CDP_ACTION_TIMEOUT,
+                    )
+                    .await;
+            } else {
+                let _ = conn
+                    .send(
+                        "Page.navigate",
+                        json!({ "url": nav_url }),
+                        Some(&cdp_sid),
+                        BROWSER_CDP_ACTION_TIMEOUT,
+                    )
+                    .await;
+            }
+            self.wait_for_load(&cdp_sid, Duration::from_secs(5)).await;
+        }
+
+        if let Some(ref script) = storage_script {
+            let _ = self.evaluate(&cdp_sid, script, Duration::from_secs(3)).await;
+        }
+        if let Some(id) = temp_script_id {
+            let _ = conn
+                .send(
+                    "Page.removeScriptToEvaluateOnNewDocument",
+                    json!({ "identifier": id }),
+                    Some(&cdp_sid),
+                    Duration::from_secs(5),
+                )
+                .await;
+        }
+
+        self.sync_title_and_url(session_id, &cdp_sid).await;
+        self.refresh_history(&conn, session_id, &cdp_sid).await;
+
+        {
+            let mut guard = self.inner.lock().await;
+            if let Some(p) = guard.pages.get_mut(session_id) {
+                if let Some(ref nav_url) = target_url {
+                    if p.url.is_empty() || p.url == "about:blank" {
+                        p.url = nav_url.clone();
+                    }
+                }
+                p.user_acted = true;
+                p.dom_login_wall = false;
+                p.last_snapshot = None;
+                p.dialog_note = Some(
+                    "（用户已在本地窗口完成验证/登录并同步了会话状态，页面已刷新，请重新 browser_snapshot 继续执行。）"
+                        .to_string(),
+                );
+            }
+        }
+
+        // Push an immediate screenshot frame so the client preview updates right away
+        // even on static post-login pages before the next screencast paint.
+        self.push_preview_frame(&conn, session_id, &cdp_sid).await;
+
+        tracing::info!(
+            session_id = %session_id,
+            cookie_count = applied_cookies,
+            local_storage_keys = bundle.local_storage.len(),
+            session_storage_keys = bundle.session_storage.len(),
+            "browser_auth_state_imported"
+        );
+
+        Ok(self.set_controller(session_id, BrowserController::Ai).await)
+    }
+
+    async fn push_preview_frame(&self, conn: &CdpConnection, session_id: &str, cdp_sid: &str) {
+        let sink = {
+            let guard = self.inner.lock().await;
+            guard.stream_sink.clone()
+        };
+        let Some(sink) = sink else { return };
+        let Ok(shot) = conn
+            .send(
+                "Page.captureScreenshot",
+                json!({
+                    "format": "jpeg",
+                    "quality": SCREENCAST_JPEG_QUALITY,
+                }),
+                Some(cdp_sid),
+                Duration::from_secs(5),
+            )
+            .await
+        else {
+            return;
+        };
+        let Some(b64) = shot.get("data").and_then(Value::as_str) else {
+            return;
+        };
+        let Ok(jpeg) = base64::engine::general_purpose::STANDARD.decode(b64) else {
+            return;
+        };
+        let now = now_ms();
+        let (state_proto, w, h, seq) = {
+            let mut guard = self.inner.lock().await;
+            let Some(p) = guard.pages.get_mut(session_id) else {
+                return;
+            };
+            p.last_frame_seq = self.frame_seq.fetch_add(1, Ordering::SeqCst) + 1;
+            (
+                Some(p.to_proto(&self.worker_id, true)),
+                p.frame_width,
+                p.frame_height,
+                p.last_frame_seq,
+            )
+        };
+        sink(BrowserStreamEvent {
+            session_id: session_id.to_string(),
+            state: state_proto,
+            jpeg_frame: jpeg,
+            frame_width: w,
+            frame_height: h,
+            frame_seq: seq,
+            timestamp_unix_ms: now,
+        });
+    }
+
     pub async fn handle_user_input(
         self: &Arc<Self>,
         session_id: &str,
@@ -1522,6 +1908,12 @@ impl BrowserManager {
             BrowserInputKind::try_from(input.kind).unwrap_or(BrowserInputKind::Unspecified);
         if kind == BrowserInputKind::Close {
             self.close_page(session_id).await;
+            return Ok(());
+        }
+        if kind == BrowserInputKind::EditCommand && input.command == IMPORT_AUTH_EDIT_COMMAND {
+            let bundle: BrowserAuthBundle = serde_json::from_str(&input.text)
+                .map_err(|e| CdpError(format!("解析本地登录会话数据失败: {e}")))?;
+            self.import_auth_state(session_id, bundle).await?;
             return Ok(());
         }
 
@@ -2943,6 +3335,105 @@ fn build_mouse_dispatch_params(kind: BrowserInputKind, input: &BrowserInputEvent
     params
 }
 
+fn build_cdp_cookie_param(c: &BrowserCookieParam) -> Option<Value> {
+    let name = c.name.trim();
+    let raw_domain = c.domain.trim();
+    if name.is_empty() || raw_domain.is_empty() {
+        return None;
+    }
+    let bare_host = raw_domain.trim_start_matches('.');
+    if bare_host.is_empty() {
+        return None;
+    }
+    let is_host_prefix = name.starts_with("__Host-");
+    let is_secure_prefix = name.starts_with("__Secure-");
+    let secure = c.secure || is_host_prefix || is_secure_prefix;
+    let path = if is_host_prefix || c.path.trim().is_empty() {
+        "/"
+    } else {
+        c.path.trim()
+    };
+    let scheme = if secure { "https" } else { "http" };
+    let host_for_url = if bare_host.contains(':') && !bare_host.starts_with('[') {
+        format!("[{bare_host}]")
+    } else {
+        bare_host.to_string()
+    };
+    let url = format!(
+        "{scheme}://{host_for_url}{}",
+        if path.starts_with('/') {
+            path.to_string()
+        } else {
+            format!("/{path}")
+        }
+    );
+
+    let mut obj = serde_json::Map::new();
+    obj.insert("name".to_string(), json!(name));
+    obj.insert("value".to_string(), json!(c.value));
+    obj.insert("url".to_string(), json!(url));
+    obj.insert("path".to_string(), json!(path));
+    obj.insert("secure".to_string(), json!(secure));
+    obj.insert("httpOnly".to_string(), json!(c.http_only));
+
+    // `__Host-` cookies must never specify a `domain` attribute; host-only cookies
+    // likewise omit `domain` so Chromium preserves exact host-only scoping via `url`.
+    let preserve_host_only = is_host_prefix || (c.host_only && !raw_domain.starts_with('.'));
+    if !preserve_host_only {
+        obj.insert("domain".to_string(), json!(raw_domain));
+    }
+
+    if let Some(ref ss) = c.same_site {
+        let normalized = match ss.trim().to_ascii_lowercase().as_str() {
+            "strict" => Some("Strict"),
+            "lax" => Some("Lax"),
+            "none" if secure => Some("None"),
+            _ => None,
+        };
+        if let Some(valid_ss) = normalized {
+            obj.insert("sameSite".to_string(), json!(valid_ss));
+        }
+    }
+
+    if let Some(exp) = c.expires {
+        if exp.is_finite() && exp > 0.0 {
+            obj.insert("expires".to_string(), json!(exp));
+        }
+    }
+
+    Some(Value::Object(obj))
+}
+
+fn build_storage_injection_script(
+    origin: &str,
+    local_storage: &HashMap<String, String>,
+    session_storage: &HashMap<String, String>,
+) -> Option<String> {
+    if origin.is_empty() || (local_storage.is_empty() && session_storage.is_empty()) {
+        return None;
+    }
+    let origin_json = serde_json::to_string(origin).ok()?;
+    let local_json = serde_json::to_string(local_storage).ok()?;
+    let session_json = serde_json::to_string(session_storage).ok()?;
+    Some(format!(
+        r#"(() => {{
+  try {{
+    if (window.location && window.location.origin === {origin_json}) {{
+      const localEntries = {local_json};
+      for (const [k, v] of Object.entries(localEntries)) {{
+        try {{ window.localStorage.setItem(k, v); }} catch (e) {{}}
+      }}
+      const sessionEntries = {session_json};
+      for (const [k, v] of Object.entries(sessionEntries)) {{
+        try {{ window.sessionStorage.setItem(k, v); }} catch (e) {{}}
+      }}
+    }}
+  }} catch (e) {{}}
+  return true;
+}})()"#
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::cdp::parse_devtools_active_port;
@@ -3228,6 +3719,33 @@ mod tests {
                             {"id": 11, "url": "https://curr.example"}
                         ]
                     }),
+                    "Network.getAllCookies" => json!({
+                        "cookies": [
+                            {
+                                "name": "pre_csrf",
+                                "value": "tok123",
+                                "domain": "passport.site.invalid",
+                                "path": "/",
+                                "secure": true,
+                                "httpOnly": true,
+                                "session": true
+                            },
+                            {
+                                "name": "site_pref",
+                                "value": "zh",
+                                "domain": ".site.invalid",
+                                "path": "/",
+                                "secure": true,
+                                "httpOnly": false,
+                                "session": false,
+                                "expires": 1900000000.0,
+                                "sameSite": "Lax"
+                            }
+                        ]
+                    }),
+                    "Storage.setCookies" | "Network.setCookie" => json!({ "success": true }),
+                    "Page.addScriptToEvaluateOnNewDocument" => json!({ "identifier": "temp-script-1" }),
+                    "Page.removeScriptToEvaluateOnNewDocument" | "Page.reload" => json!({}),
                     _ => json!({}),
                 };
 
@@ -3756,6 +4274,138 @@ mod tests {
             assert_eq!(ev["buttons"], 1);
             assert_eq!(ev["pointerType"], "mouse");
         }
+
+        mgr.shutdown().await;
+    }
+
+    #[test]
+    fn proxy_host_and_ip_validation_blocks_ssrf_targets() {
+        assert_eq!(
+            validate_browser_proxy_host("Passport.Example.com.", 443).unwrap(),
+            "passport.example.com"
+        );
+        assert!(validate_browser_proxy_host("example.com", 0).is_err());
+        assert!(validate_browser_proxy_host("localhost", 8080).is_err());
+        assert!(validate_browser_proxy_host("api.localhost", 8080).is_err());
+        assert!(validate_browser_proxy_host("127.0.0.1", 9222).is_err());
+        assert!(validate_browser_proxy_host("[::1]", 9222).is_err());
+        assert!(validate_browser_proxy_host("0.0.0.0", 80).is_err());
+        assert!(validate_browser_proxy_host("169.254.169.254", 80).is_err());
+        assert!(validate_browser_proxy_host("100.100.100.200", 80).is_err());
+        assert!(validate_browser_proxy_host("metadata.google.internal", 80).is_err());
+        assert!(validate_browser_proxy_host("[::ffff:127.0.0.1]", 9222).is_err());
+        assert!(validate_browser_proxy_host("[fe80::1]", 443).is_err());
+        assert!(validate_browser_proxy_host("[fd00:ec2::254]", 80).is_err());
+        // Public and corporate VPC addresses remain permitted for Worker-proxied login.
+        assert_eq!(
+            validate_browser_proxy_host("10.20.30.40", 8443).unwrap(),
+            "10.20.30.40"
+        );
+        assert_eq!(
+            validate_browser_proxy_host("93.184.216.34", 443).unwrap(),
+            "93.184.216.34"
+        );
+    }
+
+    #[test]
+    fn cdp_cookie_builder_respects_host_prefix_and_samesite_rules() {
+        let host_prefixed = BrowserCookieParam {
+            name: "__Host-sess".to_string(),
+            value: "secret".to_string(),
+            domain: "login.example.com".to_string(),
+            path: "/custom".to_string(),
+            secure: false,
+            http_only: true,
+            same_site: Some("Lax".to_string()),
+            expires: None,
+            host_only: true,
+        };
+        let built = build_cdp_cookie_param(&host_prefixed).expect("__Host- cookie");
+        assert!(built.get("domain").is_none(), "__Host- must omit domain");
+        assert_eq!(built["path"], "/");
+        assert_eq!(built["secure"], true);
+        assert_eq!(built["httpOnly"], true);
+        assert_eq!(built["url"], "https://login.example.com/");
+
+        let domain_cookie = BrowserCookieParam {
+            name: "sid".to_string(),
+            value: "v1".to_string(),
+            domain: ".example.com".to_string(),
+            path: "/".to_string(),
+            secure: false,
+            http_only: true,
+            same_site: Some("None".to_string()), // dropped when !secure
+            expires: Some(1_900_000_000.0),
+            host_only: false,
+        };
+        let built_dom = build_cdp_cookie_param(&domain_cookie).expect("domain cookie");
+        assert_eq!(built_dom["domain"], ".example.com");
+        assert!(built_dom.get("sameSite").is_none());
+        assert_eq!(built_dom["expires"], 1_900_000_000.0);
+    }
+
+    #[tokio::test]
+    async fn mock_cdp_export_and_import_auth_state_restores_ai_control() {
+        let (ws_url, log) = spawn_mock_cdp_server().await;
+        let tmp = tempfile::tempdir().unwrap_or_else(|e| panic!("tmp: {e}"));
+        let mgr = BrowserManager::with_options(
+            "worker-auth".to_string(),
+            tmp.path().to_path_buf(),
+            true,
+            Some(ws_url),
+        );
+        let cancel = CancellationToken::new();
+        mgr.navigate("sess-auth", "https://passport.site.invalid/login", &cancel)
+            .await
+            .unwrap_or_else(|e| panic!("nav: {e}"));
+        mgr.set_controller("sess-auth", BrowserController::User).await;
+
+        let exported = mgr
+            .export_auth_state("sess-auth")
+            .await
+            .unwrap_or_else(|e| panic!("export: {e}"));
+        assert_eq!(exported.url, "https://passport.site.invalid/login");
+        assert_eq!(exported.cookies.len(), 2);
+        assert!(exported.cookies[0].host_only);
+        assert!(!exported.cookies[1].host_only);
+
+        let mut local_storage = HashMap::new();
+        local_storage.insert("jwt_token".to_string(), "eyJ.test".to_string());
+        let import_bundle = BrowserAuthBundle {
+            url: "https://app.site.invalid/dashboard".to_string(),
+            origin: "https://app.site.invalid".to_string(),
+            cookies: vec![BrowserCookieParam {
+                name: "SESSDATA".to_string(),
+                value: "authed_cookie".to_string(),
+                domain: ".site.invalid".to_string(),
+                path: "/".to_string(),
+                secure: true,
+                http_only: true,
+                same_site: Some("Lax".to_string()),
+                expires: Some(1_950_000_000.0),
+                host_only: false,
+            }],
+            local_storage,
+            session_storage: HashMap::new(),
+        };
+
+        let st = mgr
+            .import_auth_state("sess-auth", import_bundle)
+            .await
+            .unwrap_or_else(|e| panic!("import: {e}"));
+        assert_eq!(st.controller, BrowserController::Ai as i32);
+        assert!(st.handoff_reason.is_empty());
+
+        let recorded = log.lock().await.clone();
+        assert!(recorded.iter().any(|(m, _, _)| m == "Storage.setCookies"));
+        assert!(recorded.iter().any(|(m, _, p)| {
+            m == "Page.navigate"
+                && p.get("url").and_then(Value::as_str)
+                    == Some("https://app.site.invalid/dashboard")
+        }));
+        assert!(recorded
+            .iter()
+            .any(|(m, _, _)| m == "Page.removeScriptToEvaluateOnNewDocument"));
 
         mgr.shutdown().await;
     }

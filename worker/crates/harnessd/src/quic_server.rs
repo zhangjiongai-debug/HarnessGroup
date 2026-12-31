@@ -7,7 +7,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use anyhow::{anyhow, Context, Result};
-use harness_engine::{BrowserManager, BrowserPointerEvent};
+use harness_engine::{
+    is_allowed_browser_proxy_ip, validate_browser_proxy_host, BrowserAuthBundle, BrowserManager,
+    BrowserPointerEvent,
+};
 use harness_proto::harness::v1::{
     BrowserCommand, BrowserCommandKind, BrowserController, BrowserInputEvent, BrowserInputKind,
     BrowserPageState, BrowserStreamEvent,
@@ -203,6 +206,8 @@ pub struct QuicDirectServer {
 struct StreamOpenHeader {
     token: String,
     kind: String,
+    #[serde(default)]
+    subkind: String,
     #[serde(default)]
     session_id: String,
     #[serde(default)]
@@ -716,20 +721,38 @@ async fn handle_stream(
     }
 
     match header.kind.as_str() {
-        "browser" => {
-            handle_browser_stream(
-                conn,
-                send,
-                recv,
-                ctx,
-                header.session_id,
-                header.supports_delta,
-                header.supports_regions,
-                header.supports_scaled_viewport,
-                shutdown,
-            )
-            .await
-        }
+        "browser" => match header.subkind.as_str() {
+            "proxy" => {
+                handle_browser_proxy_stream(
+                    send,
+                    recv,
+                    header.session_id,
+                    header.target_host,
+                    header.target_port,
+                )
+                .await
+            }
+            "auth_export" => {
+                handle_browser_auth_export_stream(send, ctx, header.session_id).await
+            }
+            "auth_import" => {
+                handle_browser_auth_import_stream(send, recv, ctx, header.session_id).await
+            }
+            _ => {
+                handle_browser_stream(
+                    conn,
+                    send,
+                    recv,
+                    ctx,
+                    header.session_id,
+                    header.supports_delta,
+                    header.supports_regions,
+                    header.supports_scaled_viewport,
+                    shutdown,
+                )
+                .await
+            }
+        },
         "artifact" => {
             handle_artifact_stream(send, ctx, header.artifact_id, header.offset).await
         }
@@ -1795,6 +1818,207 @@ async fn handle_port_forward_stream(
     Ok(())
 }
 
+// MARK: - Scenario 1B: Worker-Egress Forward Proxy & Auth State Sync for Local Verification WebView
+
+const MAX_AUTH_BUNDLE_BYTES: usize = 4 * 1024 * 1024;
+
+async fn handle_browser_proxy_stream(
+    send: quinn::SendStream,
+    recv: quinn::RecvStream,
+    session_id: String,
+    target_host: String,
+    target_port: u16,
+) -> Result<()> {
+    handle_browser_proxy_stream_inner(send, recv, session_id, target_host, target_port, false).await
+}
+
+async fn handle_browser_proxy_stream_inner(
+    mut send: quinn::SendStream,
+    mut recv: quinn::RecvStream,
+    session_id: String,
+    target_host: String,
+    target_port: u16,
+    allow_loopback_for_test: bool,
+) -> Result<()> {
+    if session_id.trim().is_empty() {
+        write_json_frame(
+            &mut send,
+            &StreamOpenAck::err("invalid_request", "session_id required"),
+        )
+        .await?;
+        let _ = send.finish();
+        return Ok(());
+    }
+    let clean_host = if allow_loopback_for_test && target_host.trim() == "127.0.0.1" && target_port > 0 {
+        "127.0.0.1".to_string()
+    } else {
+        match validate_browser_proxy_host(&target_host, target_port) {
+            Ok(h) => h,
+            Err(msg) => {
+                write_json_frame(&mut send, &StreamOpenAck::err("forbidden_host", msg)).await?;
+                let _ = send.finish();
+                return Ok(());
+            }
+        }
+    };
+
+    let resolved: Vec<SocketAddr> = match tokio::time::timeout(
+        Duration::from_secs(8),
+        tokio::net::lookup_host((clean_host.as_str(), target_port)),
+    )
+    .await
+    {
+        Ok(Ok(addrs)) => addrs.collect(),
+        Ok(Err(e)) => {
+            write_json_frame(
+                &mut send,
+                &StreamOpenAck::err("dns_failed", format!("cannot resolve {clean_host}: {e}")),
+            )
+            .await?;
+            let _ = send.finish();
+            return Ok(());
+        }
+        Err(_) => {
+            write_json_frame(
+                &mut send,
+                &StreamOpenAck::err("dns_timeout", format!("DNS lookup timed out for {clean_host}")),
+            )
+            .await?;
+            let _ = send.finish();
+            return Ok(());
+        }
+    };
+
+    let allowed_addrs: Vec<SocketAddr> = resolved
+        .into_iter()
+        .filter(|a| {
+            (allow_loopback_for_test && a.ip().is_loopback()) || is_allowed_browser_proxy_ip(a.ip())
+        })
+        .collect();
+    if allowed_addrs.is_empty() {
+        write_json_frame(
+            &mut send,
+            &StreamOpenAck::err(
+                "forbidden_host",
+                format!("{clean_host} resolved exclusively to loopback or blocked addresses"),
+            ),
+        )
+        .await?;
+        let _ = send.finish();
+        return Ok(());
+    }
+
+    let mut connected_tcp: Option<TcpStream> = None;
+    let mut last_err: Option<std::io::Error> = None;
+    for addr in allowed_addrs {
+        match tokio::time::timeout(Duration::from_secs(10), TcpStream::connect(addr)).await {
+            Ok(Ok(s)) => {
+                connected_tcp = Some(s);
+                break;
+            }
+            Ok(Err(e)) => last_err = Some(e),
+            Err(_) => {
+                last_err = Some(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "TCP connect timeout",
+                ))
+            }
+        }
+    }
+
+    let Some(tcp) = connected_tcp else {
+        let detail = last_err
+            .map(|e| e.to_string())
+            .unwrap_or_else(|| "no reachable address".to_string());
+        write_json_frame(
+            &mut send,
+            &StreamOpenAck::err(
+                "connect_failed",
+                format!("cannot connect to {clean_host}:{target_port}: {detail}"),
+            ),
+        )
+        .await?;
+        let _ = send.finish();
+        return Ok(());
+    };
+    let _ = tcp.set_nodelay(true);
+    write_json_frame(&mut send, &StreamOpenAck::ok()).await?;
+
+    let (mut tcp_read, mut tcp_write) = tcp.into_split();
+    let quic_to_tcp = async {
+        let _ = tokio::io::copy(&mut recv, &mut tcp_write).await;
+        let _ = tcp_write.shutdown().await;
+    };
+    let tcp_to_quic = async {
+        let _ = tokio::io::copy(&mut tcp_read, &mut send).await;
+        let _ = send.finish();
+    };
+    let _ = tokio::join!(quic_to_tcp, tcp_to_quic);
+    Ok(())
+}
+
+async fn handle_browser_auth_export_stream(
+    mut send: quinn::SendStream,
+    ctx: Arc<ServerContext>,
+    session_id: String,
+) -> Result<()> {
+    let session_id = session_id.trim();
+    if session_id.is_empty() {
+        write_json_frame(
+            &mut send,
+            &StreamOpenAck::err("invalid_request", "session_id required"),
+        )
+        .await?;
+        let _ = send.finish();
+        return Ok(());
+    }
+    match ctx.browser.export_auth_state(session_id).await {
+        Ok(bundle) => {
+            write_json_frame(&mut send, &StreamOpenAck::ok()).await?;
+            write_json_frame(&mut send, &bundle).await?;
+        }
+        Err(e) => {
+            write_json_frame(&mut send, &StreamOpenAck::err("export_failed", e.to_string()))
+                .await?;
+        }
+    }
+    let _ = send.finish();
+    Ok(())
+}
+
+async fn handle_browser_auth_import_stream(
+    mut send: quinn::SendStream,
+    mut recv: quinn::RecvStream,
+    ctx: Arc<ServerContext>,
+    session_id: String,
+) -> Result<()> {
+    let session_id = session_id.trim().to_string();
+    if session_id.is_empty() {
+        write_json_frame(
+            &mut send,
+            &StreamOpenAck::err("invalid_request", "session_id required"),
+        )
+        .await?;
+        let _ = send.finish();
+        return Ok(());
+    }
+    write_json_frame(&mut send, &StreamOpenAck::ok()).await?;
+    let bundle: BrowserAuthBundle =
+        read_json_frame(&mut recv, MAX_AUTH_BUNDLE_BYTES).await?;
+    match ctx.browser.import_auth_state(&session_id, bundle).await {
+        Ok(st) => {
+            let wire = BrowserStateWire::from(&st);
+            write_json_frame(&mut send, &wire).await?;
+        }
+        Err(e) => {
+            write_json_frame(&mut send, &StreamOpenAck::err("import_failed", e.to_string()))
+                .await?;
+        }
+    }
+    let _ = send.finish();
+    Ok(())
+}
+
 // MARK: - Scenario 3B: Interactive PTY Terminal over QUIC Stream
 
 #[cfg(unix)]
@@ -2714,7 +2938,7 @@ mod tests {
     #[tokio::test]
     async fn browser_stream_coordinator_tracks_quic_and_relay_refs() {
         let browser = BrowserManager::new("worker-coord".to_string());
-        let coord = BrowserStreamCoordinator::new(Arc::clone(&browser));
+        let coord = Arc::new(BrowserStreamCoordinator::new(Arc::clone(&browser)));
         assert!(!coord.has_quic_subscriber("s1"));
 
         coord.quic_enter("s1").await;
@@ -2768,5 +2992,179 @@ mod tests {
             Some(STALE_FRAME_MAX_AGE_MS + 50)
         );
         assert_eq!(is_frame_stale(now + 100, now), None);
+    }
+
+    #[tokio::test]
+    async fn browser_proxy_blocks_ssrf_and_exports_empty_auth_bundle() -> Result<()> {
+        ensure_crypto_provider();
+        let tmp = tempfile::tempdir()?;
+        let browser = BrowserManager::new("worker-proxy-test".to_string());
+        let coord = Arc::new(BrowserStreamCoordinator::new(Arc::clone(&browser)));
+        let accepting = Arc::new(AtomicBool::new(true));
+        let shutdown = CancellationToken::new();
+        let server = QuicDirectServer::start(
+            "worker-proxy-test",
+            "127.0.0.1:0",
+            "",
+            Arc::clone(&browser),
+            coord,
+            tmp.path().to_path_buf(),
+            accepting,
+            shutdown.clone(),
+        )?;
+
+        let mut roots = rustls::RootCertStore::empty();
+        let _ = &mut roots;
+        let client_tls = rustls::ClientConfig::builder()
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(PinnedSha256Verifier {
+                expected_hex: server.advertised.cert_sha256.clone(),
+            }))
+            .with_no_client_auth();
+        let mut client_tls = client_tls;
+        client_tls.alpn_protocols = vec![QUIC_ALPN.as_bytes().to_vec()];
+        let quic_client_cfg = quinn::ClientConfig::new(Arc::new(
+            quinn::crypto::rustls::QuicClientConfig::try_from(client_tls).unwrap(),
+        ));
+        let mut client_ep = quinn::Endpoint::client("127.0.0.1:0".parse()?)?;
+        client_ep.set_default_client_config(quic_client_cfg);
+        let conn = client_ep
+            .connect(server.advertised.local_addr, "harness-worker.local")?
+            .await?;
+
+        let make_ticket = |cap: &str| -> String {
+            let exp = crate::updater::now_unix_ms() / 1000 + 45;
+            let body = serde_json::to_vec(&Ticket {
+                worker_id: "worker-proxy-test".to_string(),
+                session_id: "sess-p1".to_string(),
+                capability: cap.to_string(),
+                expires_at: exp,
+            })
+            .unwrap();
+            let key = ring::hmac::Key::new(
+                ring::hmac::HMAC_SHA256,
+                server.advertised.token.as_bytes(),
+            );
+            let sig = ring::hmac::sign(&key, &body);
+            format!("{}.{}", hex::encode(&body), hex::encode(sig.as_ref()))
+        };
+
+        // 1. Loopback and cloud metadata targets must be rejected on browser proxy streams.
+        for (bad_host, bad_port) in [("127.0.0.1", 9222u16), ("169.254.169.254", 80u16)] {
+            let (mut s, mut r) = conn.open_bi().await?;
+            write_json_frame(
+                &mut s,
+                &serde_json::json!({
+                    "token": make_ticket("browser"),
+                    "kind": "browser",
+                    "subkind": "proxy",
+                    "session_id": "sess-p1",
+                    "target_host": bad_host,
+                    "target_port": bad_port,
+                }),
+            )
+            .await?;
+            let ack: StreamOpenAck = read_json_frame(&mut r, MAX_HEADER_BYTES).await?;
+            assert!(!ack.ok);
+            assert_eq!(ack.code.as_deref(), Some("forbidden_host"));
+            let _ = s.finish();
+        }
+
+        // 2. Verify bidirectional byte forwarding through `handle_browser_proxy_stream_inner`
+        // over a real QUIC stream (using loopback test override so local TUN/VPN interfaces like
+        // 198.18.0.1 do not hijack the test socket).
+        {
+            let listener = TcpListener::bind("127.0.0.1:0").await?;
+            let target_addr = listener.local_addr()?;
+            tokio::spawn(async move {
+                if let Ok((mut sock, _)) = listener.accept().await {
+                    let mut buf = [0u8; 4];
+                    if sock.read_exact(&mut buf).await.is_ok() && &buf == b"ping" {
+                        let _ = sock.write_all(b"pong").await;
+                    }
+                }
+            });
+
+            let (cert_der, key_der, cert_sha) = generate_self_signed_cert()?;
+            let server_ep = quinn::Endpoint::server(
+                {
+                    let mut sc = rustls::ServerConfig::builder()
+                        .with_no_client_auth()
+                        .with_single_cert(vec![cert_der], key_der)?;
+                    sc.alpn_protocols = vec![QUIC_ALPN.as_bytes().to_vec()];
+                    quinn::ServerConfig::with_crypto(Arc::new(
+                        quinn::crypto::rustls::QuicServerConfig::try_from(sc).unwrap(),
+                    ))
+                },
+                "127.0.0.1:0".parse()?,
+            )?;
+            let srv_addr = server_ep.local_addr()?;
+            tokio::spawn(async move {
+                if let Some(inc) = server_ep.accept().await {
+                    if let Ok(c) = inc.await {
+                        if let Ok((s, mut r)) = c.accept_bi().await {
+                            let _: serde_json::Value =
+                                read_json_frame(&mut r, MAX_HEADER_BYTES).await.unwrap();
+                            let _ = handle_browser_proxy_stream_inner(
+                                s,
+                                r,
+                                "sess-p1".to_string(),
+                                "127.0.0.1".to_string(),
+                                target_addr.port(),
+                                true,
+                            )
+                            .await;
+                        }
+                        c.closed().await;
+                    }
+                }
+            });
+
+            let mut pinned_tls = rustls::ClientConfig::builder()
+                .dangerous()
+                .with_custom_certificate_verifier(Arc::new(PinnedSha256Verifier {
+                    expected_hex: cert_sha,
+                }))
+                .with_no_client_auth();
+            pinned_tls.alpn_protocols = vec![QUIC_ALPN.as_bytes().to_vec()];
+            let mut ep2 = quinn::Endpoint::client("127.0.0.1:0".parse()?)?;
+            ep2.set_default_client_config(quinn::ClientConfig::new(Arc::new(
+                quinn::crypto::rustls::QuicClientConfig::try_from(pinned_tls).unwrap(),
+            )));
+            let c2 = ep2.connect(srv_addr, "harness-worker.local")?.await?;
+            let (mut s, mut r) = c2.open_bi().await?;
+            write_json_frame(&mut s, &serde_json::json!({ "open": true })).await?;
+            let ack: StreamOpenAck = read_json_frame(&mut r, MAX_HEADER_BYTES).await?;
+            assert!(ack.ok, "proxy stream should connect: {ack:?}");
+            s.write_all(b"ping").await?;
+            let _ = s.finish();
+            let reply = r.read_to_end(1024).await?;
+            assert_eq!(reply, b"pong");
+        }
+
+        // 3. Auth export succeeds cleanly under the standard "browser" ticket capability.
+        {
+            let (mut s, mut r) = conn.open_bi().await?;
+            write_json_frame(
+                &mut s,
+                &serde_json::json!({
+                    "token": make_ticket("browser"),
+                    "kind": "browser",
+                    "subkind": "auth_export",
+                    "session_id": "sess-p1",
+                }),
+            )
+            .await?;
+            let ack: StreamOpenAck = read_json_frame(&mut r, MAX_HEADER_BYTES).await?;
+            assert!(ack.ok);
+            let bundle: BrowserAuthBundle =
+                read_json_frame(&mut r, MAX_AUTH_BUNDLE_BYTES).await?;
+            assert!(bundle.cookies.is_empty());
+            let _ = s.finish();
+        }
+
+        shutdown.cancel();
+        server.close();
+        Ok(())
     }
 }
