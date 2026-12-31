@@ -440,6 +440,7 @@ final class EndpointStore: ObservableObject {
     }
     private enum BrowserHost { case none, docked, floating }
     @Published var browserState: BrowserPageStateDTO?
+    @Published private(set) var browserAuthSyncing = false
     @Published var browserFloating = false
     @Published var browserFloatDismissed = false
     @Published var browserHostActive = false
@@ -3541,7 +3542,7 @@ extension EndpointStore {
             browserFloatDismissed = false
             browserForceRemoteFloat = false
         }
-        if needsIntervention && !browserFloatDismissed {
+        if needsIntervention && !browserFloatDismissed && !browserAuthSyncing {
             if browserPrefersLocalAuth && !browserForceRemoteFloat {
                 let shouldPromoteController = hasPendingBrowserTakeover
                     || !(browserState?.handoffReason.isEmpty ?? true)
@@ -3591,6 +3592,7 @@ extension EndpointStore {
     /// Explicitly switches from the local verification window to the live remote Chromium JPEG float
     /// (for in-memory modals or payment confirmations that should not reload the page).
     func switchToRemoteBrowserFloat() {
+        guard !browserAuthSyncing else { return }
         browserLocalAuthWindow.closeQuietly()
         browserForceRemoteFloat = true
         browserHostActive = true
@@ -3602,6 +3604,7 @@ extension EndpointStore {
     /// Opens a native local `WKWebView` window routed through the Worker's QUIC forward proxy
     /// so slider CAPTCHAs and logins run locally at 0ms display latency with the Worker's egress IP.
     func openLocalBrowserAuth() {
+        guard !browserAuthSyncing else { return }
         browserForceRemoteFloat = false
         browserFloatDismissed = false
         browserHostActive = true
@@ -3633,6 +3636,9 @@ extension EndpointStore {
             client: client,
             preferredWorkerID: preferredWorker,
             quicEnabled: quicAllowed,
+            onSyncingChanged: { [weak self] syncing in
+                self?.browserAuthSyncing = syncing
+            },
             onSynced: { [weak self] updatedState in
                 guard let self, self.selectedSessionID == sid else { return }
                 self.browserFloatDismissed = true
@@ -3713,6 +3719,7 @@ extension EndpointStore {
         let shouldStream = isConnected
             && !selectedSessionID.isEmpty
             && hasActiveBrowser
+            && !browserAuthSyncing
             && !browserLocalAuthWindow.isVisible
             && (browserFloating || visibleInInspector)
         if shouldStream {

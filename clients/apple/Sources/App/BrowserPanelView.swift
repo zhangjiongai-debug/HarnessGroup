@@ -328,14 +328,20 @@ struct BrowserPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            strip
-            content
-            if !docked || !store.browserFloating {
-                if let error = store.browserInputError {
-                    Text(error).font(.caption).foregroundStyle(.red).padding(6)
-                }
-                if let reason = page?.handoffReason, !reason.isEmpty {
-                    handoffBanner(reason)
+            if store.browserAuthSyncing {
+                ProgressView("正在同步浏览器会话…")
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                strip
+                content
+                if !docked || !store.browserFloating {
+                    if let error = store.browserInputError {
+                        Text(error).font(.caption).foregroundStyle(.red).padding(6)
+                    }
+                    if let reason = page?.handoffReason, !reason.isEmpty {
+                        handoffBanner(reason)
+                    }
                 }
             }
         }

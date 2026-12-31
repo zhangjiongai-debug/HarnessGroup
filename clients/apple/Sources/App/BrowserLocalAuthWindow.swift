@@ -35,7 +35,9 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
     @Published var canGoBack: Bool = false
     @Published var canGoForward: Bool = false
     @Published var proxyStatus: ProxyStatus = .preparing
-    @Published var syncing: Bool = false
+    @Published private(set) var syncing = false {
+        didSet { onSyncingChanged(syncing) }
+    }
     @Published var errorMessage: String?
     @Published var handoffReason: String
     @Published var remoteCaptchaURL: String?
@@ -48,6 +50,7 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
     private var primaryTargetURLString: String
     private let bridge: QuicBrowserProxyBridge
     private let quicEnabled: Bool
+    private let onSyncingChanged: (Bool) -> Void
     private let onSynced: (BrowserPageStateDTO?) -> Void
     private let onCancel: () -> Void
     private let onSwitchToRemote: (() -> Void)?
@@ -63,6 +66,7 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
         handoffReason: String = "",
         bridge: QuicBrowserProxyBridge,
         quicEnabled: Bool,
+        onSyncingChanged: @escaping (Bool) -> Void,
         onSynced: @escaping (BrowserPageStateDTO?) -> Void,
         onCancel: @escaping () -> Void,
         onSwitchToRemote: (() -> Void)? = nil
@@ -75,6 +79,7 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
         self.handoffReason = handoffReason.trimmingCharacters(in: .whitespacesAndNewlines)
         self.bridge = bridge
         self.quicEnabled = quicEnabled
+        self.onSyncingChanged = onSyncingChanged
         self.onSynced = onSynced
         self.onCancel = onCancel
         self.onSwitchToRemote = onSwitchToRemote
@@ -101,6 +106,7 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
     }
 
     func tearDown() {
+        if syncing { syncing = false }
         captchaDetectTask?.cancel()
         captchaDetectTask = nil
         observations.removeAll()
@@ -300,6 +306,9 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
         guard !syncing, let wv = webView else { return }
         syncing = true
         errorMessage = nil
+        // Keep WebKit and its proxy alive until the import finishes or the session ends.
+        let window = wv.window
+        window?.orderOut(nil)
 
         Task { @MainActor in
             do {
@@ -310,7 +319,9 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
                     knownCaptchaURL: remoteCaptchaURL,
                     viewingStandaloneCaptcha: viewingStandaloneCaptcha
                 )
+                guard webView === wv else { return }
                 let updatedState = try await bridge.importRemoteAuthState(bundle)
+                guard webView === wv else { return }
                 ClientDiag.log("browser_local_auth_synced", fields: [
                     "session_id": sessionID,
                     "proxied": bridge.isDirectProxyActive,
@@ -321,8 +332,10 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
                 syncing = false
                 onSynced(updatedState)
             } catch {
+                guard webView === wv else { return }
                 syncing = false
                 errorMessage = "同步登录态失败：\(error.localizedDescription)"
+                window?.makeKeyAndOrderFront(nil)
             }
         }
     }
@@ -923,6 +936,7 @@ final class BrowserLocalAuthWindowController: NSObject, NSWindowDelegate {
         client: HarnessConnectClient,
         preferredWorkerID: String,
         quicEnabled: Bool,
+        onSyncingChanged: @escaping (Bool) -> Void,
         onSynced: @escaping (BrowserPageStateDTO?) -> Void,
         onClosed: (() -> Void)? = nil,
         onSwitchToRemote: (() -> Void)? = nil
@@ -950,6 +964,7 @@ final class BrowserLocalAuthWindowController: NSObject, NSWindowDelegate {
             handoffReason: handoffReason,
             bridge: bridge,
             quicEnabled: quicEnabled,
+            onSyncingChanged: onSyncingChanged,
             onSynced: { [weak self] updatedState in
                 self?.closeQuietly()
                 onSynced(updatedState)

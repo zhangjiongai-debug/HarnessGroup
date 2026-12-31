@@ -581,6 +581,18 @@ struct ApprovalCardView: View {
     }
 
     var body: some View {
+        if isBrowserTakeover && store.browserAuthSyncing {
+            HStack {
+                ProgressView().controlSize(.small)
+                Text("正在同步浏览器会话，完成后将交还 AI…")
+                    .font(.callout)
+            }
+        } else {
+            approvalCard
+        }
+    }
+
+    private var approvalCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: isDoomLoop ? "arrow.triangle.2.circlepath.circle.fill" : "hand.raised.fill")
