@@ -618,7 +618,7 @@ impl ToolSuite {
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "complete_on_success": { "type": "boolean", "description": "Verify active step with this batch. Omit todos to keep list." },
+                        "complete_on_success": { "type": "boolean", "description": "Verify the active step with this batch. When true, omit todos or pass [] to keep the list." },
                         "todos": {
                             "type": "array",
                             "items": {
@@ -832,7 +832,10 @@ impl ToolSuite {
         let Some(ref browser) = self.browser else {
             return ToolExecutionOutput::err("浏览器未初始化");
         };
-        let res = if let Some(ref_id) = input.get("ref").and_then(Value::as_i64) {
+        // Snapshot refs start at 1. Models can supply 0 or -1 as a placeholder
+        // when requesting a coordinate click with all schema fields populated.
+        let reference = input.get("ref").and_then(Value::as_i64);
+        let res = if let Some(ref_id) = reference.filter(|id| *id > 0) {
             browser
                 .click(&self.session_id, ref_id, cancel, confirm_payment)
                 .await
@@ -840,6 +843,9 @@ impl ToolSuite {
             input.get("x").and_then(Value::as_f64),
             input.get("y").and_then(Value::as_f64),
         ) {
+            if reference.is_some() && x == 0.0 && y == 0.0 {
+                return ToolExecutionOutput::err("请提供有效的元素编号或目标坐标");
+            }
             browser
                 .click_point(&self.session_id, x, y, cancel, confirm_payment)
                 .await
@@ -2270,7 +2276,7 @@ pub fn browser_tool_definitions() -> Vec<ToolDefinition> {
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "ref": { "type": "integer", "description": "browser_snapshot 返回的元素编号（优先使用）" },
+                    "ref": { "type": "integer", "description": "browser_snapshot 返回的正整数编号。按坐标点击时省略或填 0。" },
                     "x": { "type": "number", "description": "无 ref 时的兜底视口横坐标（像素，结合 browser_screenshot 使用）" },
                     "y": { "type": "number", "description": "无 ref 时的兜底视口纵坐标（像素，结合 browser_screenshot 使用）" }
                 }

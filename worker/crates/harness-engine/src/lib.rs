@@ -32,7 +32,7 @@ use harness_proto::harness::v1::{
     McpConnectionState, MemoryItem, ModelEndpoint, PauseReason, PermissionMode,
     RevokeSessionGrantCommand, RunCompleted, RunEvent, RunFailed, RunPaused, RunStatus,
     RunStatusChanged, SandboxPolicy, SandboxStatus, SessionGrant, StreamDelta, TaskCommitBundle,
-    TaskDispatchBundle, TodosUpdated, TokenUsage, ToolInputDelta, ToolResult, ToolStartDelta,
+    TaskDispatchBundle, TodoItem, TodosUpdated, TokenUsage, ToolInputDelta, ToolResult, ToolStartDelta,
     ToolUse, UsageCategory, UsageRecord,
 };
 use harness_sandbox::ProcessRegistry;
@@ -1646,6 +1646,14 @@ where
         seq.emit_activity(ActivityCategory::Goal, "目标", "本轮暂停目标评估", "");
     }
     let mut last_todo = 0;
+    let mut visible_todos = bundle.todos.clone();
+    let mut publish_progress = |mut todos: Vec<TodoItem>| {
+        harness_tools::todos::live_progress(&mut todos, &visible_todos);
+        if todos != visible_todos {
+            visible_todos.clone_from(&todos);
+            seq.emit(run_event::Payload::TodosUpdated(TodosUpdated { todos }));
+        }
+    };
     let mut initial_reminder = false;
     let mut nudges = 0;
     let mut unresolved_denial = None;
@@ -3013,7 +3021,7 @@ where
                         release_check = out.release_check;
                         if let Some(todos) = out.updated_todos {
                             last_todo = round;
-                            seq.emit(run_event::Payload::TodosUpdated(TodosUpdated { todos }));
+                            publish_progress(todos);
                         }
                         if let Some(discovery) = out.updated_mcp_discovery {
                             seq.emit(run_event::Payload::McpDiscovery(discovery));
@@ -3086,7 +3094,7 @@ where
 
         if !result_blocks.is_empty() {
             if let Some(todos) = todo_round.apply(&tools) {
-                seq.emit(run_event::Payload::TodosUpdated(TodosUpdated { todos }));
+                publish_progress(todos);
             }
             cap_tool_result_batch(&mut result_blocks, TOOL_RESULT_BATCH_CHAR_LIMIT);
             let tool_msg = ChatMessage {
@@ -3408,7 +3416,9 @@ where
     } else {
         ""
     };
-    if harness_tools::todos::settle(&mut final_todos, stop) {
+    harness_tools::todos::settle(&mut final_todos, stop);
+    // A held-back step can already be pending, with no active step left to settle.
+    if final_todos != visible_todos {
         seq.emit(run_event::Payload::TodosUpdated(TodosUpdated {
             todos: final_todos.clone(),
         }));

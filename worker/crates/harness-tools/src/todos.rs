@@ -30,6 +30,13 @@ fn is_release_target(target: &str) -> bool {
     target.starts_with("github:") && target != "github:unverified"
 }
 
+// Some providers fill optional array parameters with [] even for a check-only call.
+// An ordinary todo_write(todos=[]) still clears the list.
+fn check_only(input: &Value) -> bool {
+    input["complete_on_success"] == true
+        && (input["todos"].is_null() || input["todos"].as_array().is_some_and(Vec::is_empty))
+}
+
 fn same_tool_kind(a: &str, b: &str) -> bool {
     let (Some((ta, _)), Some((tb, _))) = (a.split_once(':'), b.split_once(':')) else {
         return false;
@@ -72,7 +79,7 @@ impl TodoRound {
     ) {
         if name == "todo_write" {
             if !error {
-                if input.get("todos").and_then(Value::as_array).is_some() {
+                if !check_only(input) && input["todos"].is_array() {
                     self.todo_switched = true;
                 }
                 if input["complete_on_success"] == true {
@@ -210,6 +217,9 @@ impl TodoRound {
                             return Some(items.clone());
                         } else if item.source == "attempt" {
                             item.attempt = item.attempt.saturating_add(1);
+                            if item.status == PENDING && !has_other_active {
+                                item.status = ACTIVE;
+                            }
                             item.outcome.clear();
                             item.reason.clear();
                             item.source.clear();
@@ -345,6 +355,38 @@ impl TodoRound {
     }
 }
 
+/// Delay transient outcomes in the UI only. Keep the original receipts in ToolSuite
+/// for matching retries and for settlement if the run stops before recovery.
+pub fn live_progress(items: &mut [TodoItem], previous: &[TodoItem]) {
+    let active = items
+        .iter()
+        .position(|item| item.status == ACTIVE)
+        .or_else(|| {
+            let last = previous
+                .iter()
+                .find(|item| item.status == ACTIVE && !item.id.is_empty())?;
+            items.iter().position(|item| item.id == last.id)
+        });
+    for (index, item) in items.iter_mut().enumerate() {
+        let current = active == Some(index);
+        // A model can report a blocked step in the same batch as a failed attempt.
+        // Permission denials and explicit requests for user input stay visible.
+        if matches!(item.outcome.as_str(), "failed" | "unverified")
+            || (current && item.source == "model" && item.outcome == "blocked")
+        {
+            // An unchanged, settled result from a previous run is still final.
+            if !current && previous.contains(item) {
+                continue;
+            }
+            if current {
+                item.status = ACTIVE;
+            }
+            item.outcome.clear();
+            item.reason.clear();
+        }
+    }
+}
+
 /// The same snapshot goes to the event stream and the commit. No model calls.
 pub fn settle(items: &mut [TodoItem], stop: &str) -> bool {
     let mut changed = false;
@@ -384,7 +426,7 @@ pub fn settle(items: &mut [TodoItem], stop: &str) -> bool {
 impl ToolSuite {
     pub(super) fn exec_todo_write(&self, input: &Value) -> ToolExecutionOutput {
         let mut guard = self.todos.lock().unwrap_or_else(|e| e.into_inner());
-        if input["complete_on_success"] == true && input["todos"].is_null() {
+        if check_only(input) {
             let has_verifiable = guard.iter().any(|item| {
                 item.status == ACTIVE
                     || (item.status == PENDING
@@ -779,6 +821,22 @@ mod tests {
                 assert_eq!(final_items[2], items[2]);
             }
         }
+    }
+
+    #[test]
+    fn empty_list_only_preserves_todos_for_a_check() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+        let original = tools.current_todos();
+        let check = json!({"complete_on_success":true, "todos":[]});
+        assert!(!tools.exec_todo_write(&check).is_error);
+        assert_eq!(tools.current_todos(), original);
+        let mut batch = TodoRound::new(&original);
+        batch.observe("todo_write", &check, "check", false, false, None);
+        assert!(batch.apply(&tools).is_none());
+        assert!(!tools.exec_todo_write(&json!({"todos":[]})).is_error);
+        assert!(tools.current_todos().is_empty());
+        assert!(tools.exec_todo_write(&check).is_error);
     }
 
     #[test]

@@ -3996,6 +3996,59 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn mock_cdp_coordinate_click_accepts_placeholder_refs() {
+        let (ws_url, log) = spawn_mock_cdp_server().await;
+        let tmp = tempfile::tempdir().unwrap();
+        let mgr = BrowserManager::with_options(
+            "worker-test".into(),
+            tmp.path().into(),
+            true,
+            Some(ws_url),
+        );
+        let tools = crate::ToolSuite::new(
+            tmp.path().into(),
+            tmp.path().into(),
+            crate::SandboxPolicy::default(),
+            vec![],
+            vec![],
+            crate::McpHub::default(),
+            crate::ProcessRegistry::new(),
+        )
+        .with_browser("cart".into(), Arc::clone(&mgr), |_| {});
+        let cancel = CancellationToken::new();
+        mgr.navigate("cart", "https://shop.example", &cancel)
+            .await
+            .unwrap();
+        for reference in [0, -1] {
+            let input = json!({"ref":reference,"x":790,"y":709});
+            let out = tools.execute("browser_click", &input, &cancel).await;
+            assert!(!out.is_error, "{}", out.content);
+        }
+        // A valid ref still takes precedence and must pass payment confirmation.
+        let payment = json!({"ref":2,"x":790,"y":709});
+        let denied = tools.execute("browser_click", &payment, &cancel).await;
+        assert!(denied.is_error && denied.content.contains("支付/下单"));
+        let empty = json!({"ref":0,"x":0,"y":0});
+        assert!(
+            tools
+                .execute("browser_click", &empty, &cancel)
+                .await
+                .is_error
+        );
+        let clicks: Vec<_> = log
+            .lock()
+            .await
+            .iter()
+            .filter(|(method, _, p)| {
+                method == "Input.dispatchMouseEvent" && p["type"] == "mousePressed"
+            })
+            .map(|(_, _, p)| (p["x"].as_f64().unwrap(), p["y"].as_f64().unwrap()))
+            .collect();
+        assert_eq!(clicks, vec![(790.0, 709.0); 2]);
+        mgr.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn mock_cdp_isolation_safety_and_handoff() {
         let (ws_url, _log) = spawn_mock_cdp_server().await;
         let tmp = tempfile::tempdir().unwrap_or_else(|e| panic!("tmp: {e}"));

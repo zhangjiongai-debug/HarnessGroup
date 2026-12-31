@@ -331,6 +331,78 @@ async fn m06_todo_check_preserves_responses_prefix_and_call_count() {
 }
 
 #[tokio::test]
+async fn m06_todo_failed_attempt_is_only_published_if_unrecovered() {
+    use harness_proto::harness::v1::TodoStatus;
+    use serde_json::json;
+
+    for retry in [false, true] {
+        let mut replies = vec![
+            chat_reply(
+                "",
+                &[(
+                    "todo_write",
+                    json!({"todos":[
+                        {"content":"检查目录","status":"in_progress"}
+                    ]}),
+                )],
+            ),
+            chat_reply(
+                "",
+                &[
+                    ("glob", json!({"path":"missing","pattern":"*.rs"})),
+                    (
+                        "todo_write",
+                        json!({"todos":[
+                            {"content":"检查目录","status":"blocked","reason":"找不到路径"}
+                        ]}),
+                    ),
+                ],
+            ),
+        ];
+        if retry {
+            replies.push(chat_reply("", &[("glob", json!({"pattern":"*.rs"}))]));
+            replies.push(chat_reply(
+                "",
+                &[
+                    ("glob", json!({"pattern":"*.toml"})),
+                    ("todo_write", json!({"complete_on_success":true,"todos":[]})),
+                ],
+            ));
+        }
+        replies.push(chat_reply("检查结束。", &[]));
+        let (url, _, _) = serve_http_replies(replies).await;
+        let (commit, events) = run_bundle(chat_bundle(url)).await;
+        assert!(commit.error_message.is_empty(), "{}", commit.error_message);
+        let snapshots: Vec<_> = events
+            .iter()
+            .filter_map(|event| match &event.payload {
+                Some(run_event::Payload::TodosUpdated(update)) => Some(&update.todos),
+                _ => None,
+            })
+            .collect();
+        let (last, progress) = snapshots.split_last().unwrap();
+        assert!(!progress.is_empty());
+        assert_eq!(*last, &commit.final_todos);
+        assert_eq!(last.len(), 1);
+        for items in progress {
+            assert_eq!(items[0].id, last[0].id);
+            assert_eq!(items[0].status, TodoStatus::InProgress as i32);
+            assert!(items[0].outcome.is_empty() || items[0].outcome == "verified");
+            assert!(items[0].reason.is_empty());
+        }
+        if retry {
+            assert_eq!(last[0].status, TodoStatus::Completed as i32);
+            assert!(last[0].outcome.is_empty());
+            assert_eq!(last[0].source, "tool");
+        } else {
+            assert_eq!(last[0].status, TodoStatus::Pending as i32);
+            assert_eq!(last[0].outcome, "failed");
+            assert_eq!(last[0].reason, "glob 执行失败");
+        }
+    }
+}
+
+#[tokio::test]
 async fn m06_todo_denial_is_not_cleared_by_unrelated_work() {
     use harness_proto::harness::v1::{TodoItem, TodoStatus};
     for retry in [
