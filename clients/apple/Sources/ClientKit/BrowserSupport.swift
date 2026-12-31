@@ -88,6 +88,19 @@ enum BrowserPiP {
         (userControls || handoffPending || loginPage || paymentPrompt) ? .intervention : .compact
     }
 
+    /// Login, slider/CAPTCHA challenges, and AI takeover handoffs open directly in the sharp
+    /// zero-latency local `WKWebView` proxy window instead of first showing the compressed
+    /// remote JPEG floating window. Payment/order confirmations stay on the remote live DOM.
+    static func prefersLocalAuth(
+        takeoverPending: Bool,
+        handoffPending: Bool,
+        loginPage: Bool,
+        paymentPrompt: Bool
+    ) -> Bool {
+        if paymentPrompt { return false }
+        return takeoverPending || handoffPending || loginPage
+    }
+
     static let defaultFloatSize = CGSize(width: 880, height: 600)
     static let minSize = CGSize(width: 320, height: 220)
     static let maxConfigurable = CGSize(width: 2400, height: 1600)

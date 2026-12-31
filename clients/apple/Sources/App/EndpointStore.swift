@@ -493,9 +493,31 @@ final class EndpointStore: ObservableObject {
     private var browserStreamSessionID: String = ""
     private var browserUsedInActiveRun = false
     private var browserHideWhenReturned = false
+    private var browserForceRemoteFloat = false
 
     var hasPendingBrowserTakeover: Bool {
         pendingInterrupts.contains { $0.isBrowserTakeover }
+    }
+
+    var hasPendingBrowserPayment: Bool {
+        pendingInterrupts.contains { $0.isBrowserPayment } || browserState?.paymentPromptPending == true
+    }
+
+    var browserPrefersLocalAuth: Bool {
+        BrowserPiP.prefersLocalAuth(
+            takeoverPending: hasPendingBrowserTakeover,
+            handoffPending: !(browserState?.handoffReason.isEmpty ?? true),
+            loginPage: browserState?.loginPage == true,
+            paymentPrompt: hasPendingBrowserPayment
+        )
+    }
+
+    var activeBrowserHandoffReason: String {
+        if let r = browserState?.handoffReason, !r.isEmpty { return r }
+        if let req = pendingInterrupts.first(where: { $0.isBrowserTakeover }), !req.reason.isEmpty {
+            return req.reason
+        }
+        return ""
     }
 
     var browserInputMode: BrowserInputMode {
@@ -1580,12 +1602,13 @@ final class EndpointStore: ObservableObject {
         goalCondition = (goals[sessionStateKey] ?? currentProject?.defaultPolicy?.goalCondition).flatMap { $0.isEmpty ? nil : $0 }
         goalStatus = .unspecified
         stopBrowserStream()
-        browserLocalAuthWindow.close()
+        browserLocalAuthWindow.closeQuietly()
         browserWindow.hide()
         browserHost = .none
         browserPrevInspector = nil
         browserFloating = false
         browserFloatDismissed = false
+        browserForceRemoteFloat = false
         browserHostActive = false
         browserOpenedManually = false
         browserUsedInActiveRun = false
@@ -2696,6 +2719,9 @@ final class EndpointStore: ObservableObject {
                 browserUsedInActiveRun = true
                 browserHostActive = true
                 browserFloatDismissed = false
+                if raised.isBrowserTakeover {
+                    browserForceRemoteFloat = false
+                }
                 refreshBrowserHost(animated: true)
                 if browserState == nil || (raised.isBrowserTakeover && browserState?.controller != .user),
                    let client = activeClient, !selectedSessionID.isEmpty {
@@ -2711,8 +2737,15 @@ final class EndpointStore: ObservableObject {
         }
 
         if let resolved = ev.interruptResolved {
+            let wasBrowserInterrupt = pendingInterrupts.contains {
+                $0.interruptId == resolved.interruptId && ($0.isBrowserTakeover || $0.isBrowserPayment)
+            }
             pendingInterrupts.removeAll { $0.interruptId == resolved.interruptId }
             allPendingInterrupts.removeAll { $0.interruptId == resolved.interruptId }
+            if wasBrowserInterrupt && !browserNeedsIntervention {
+                browserFloatDismissed = false
+                browserForceRemoteFloat = false
+            }
             if [.allowForSession, .allowPrefixSession, .allowPrefixRule].contains(resolved.decision) {
                 Task { await refreshActiveSessionGrantsAndProject() }
             }
@@ -3471,6 +3504,11 @@ extension EndpointStore {
             }
             return
         }
+        let prevHandoff = browserState?.handoffReason ?? ""
+        if prevHandoff.isEmpty && !st.handoffReason.isEmpty {
+            browserFloatDismissed = false
+            browserForceRemoteFloat = false
+        }
         let wasFloatingForUser = browserFloating && (
             browserState?.controller == .user || !(browserState?.handoffReason.isEmpty ?? true)
         )
@@ -3499,8 +3537,22 @@ extension EndpointStore {
             return
         }
         let needsIntervention = browserNeedsIntervention
-        if !needsIntervention { browserFloatDismissed = false }
+        if !needsIntervention {
+            browserFloatDismissed = false
+            browserForceRemoteFloat = false
+        }
         if needsIntervention && !browserFloatDismissed {
+            if browserPrefersLocalAuth && !browserForceRemoteFloat {
+                let shouldPromoteController = hasPendingBrowserTakeover
+                    || !(browserState?.handoffReason.isEmpty ?? true)
+                    || !isRunningTurn
+                if presentLocalBrowserAuth(promoteControllerToUser: shouldPromoteController) {
+                    if browserFloating { browserFloating = false }
+                    browserWindow.hide()
+                    syncBrowserStreaming()
+                    return
+                }
+            }
             browserHost = .floating
             if !browserFloating { browserFloating = true }
             browserWindow.showFloating(store: self, animated: animated)
@@ -3508,7 +3560,7 @@ extension EndpointStore {
         } else {
             if browserFloating { browserFloating = false }
             browserWindow.hide()
-            if browserHost != .docked {
+            if !browserLocalAuthWindow.isVisible, browserHost != .docked {
                 browserHost = .docked
                 if browserPrevInspector == nil && !(showInspector && selectedInspectorTab == .browser) {
                     browserPrevInspector = (showInspector, selectedInspectorTab)
@@ -3533,6 +3585,16 @@ extension EndpointStore {
     }
 
     func reopenBrowserFloat() {
+        switchToRemoteBrowserFloat()
+    }
+
+    /// Explicitly switches from the local verification window to the live remote Chromium JPEG float
+    /// (for in-memory modals or payment confirmations that should not reload the page).
+    func switchToRemoteBrowserFloat() {
+        browserLocalAuthWindow.closeQuietly()
+        browserForceRemoteFloat = true
+        browserHostActive = true
+        browserOpenedManually = true
         browserFloatDismissed = false
         refreshBrowserHost(animated: true)
     }
@@ -3540,49 +3602,68 @@ extension EndpointStore {
     /// Opens a native local `WKWebView` window routed through the Worker's QUIC forward proxy
     /// so slider CAPTCHAs and logins run locally at 0ms display latency with the Worker's egress IP.
     func openLocalBrowserAuth() {
-        guard let client = activeClient, isConnected, !selectedSessionID.isEmpty else { return }
+        browserForceRemoteFloat = false
+        browserFloatDismissed = false
+        browserHostActive = true
+        if browserFloating {
+            browserFloating = false
+            browserWindow.hide()
+        }
+        _ = presentLocalBrowserAuth(promoteControllerToUser: true)
+        syncBrowserStreaming()
+    }
+
+    @discardableResult
+    private func presentLocalBrowserAuth(promoteControllerToUser: Bool) -> Bool {
+        guard let client = activeClient, isConnected, !selectedSessionID.isEmpty else { return false }
         let sid = selectedSessionID
         let initialURL = browserState?.url ?? ""
+        let handoffReason = activeBrowserHandoffReason
         let preferredWorker = resolvePreferredBrowserWorkerID()
         let quicAllowed = isQuicDirectEnabled(for: selectedEndpointID)
 
-        if browserState?.controller != .user {
+        if promoteControllerToUser && browserState?.controller != .user {
             setBrowserController(.user)
-        }
-        if browserFloating {
-            dismissBrowserFloat()
         }
 
         browserLocalAuthWindow.present(
             sessionID: sid,
             initialURL: initialURL,
+            handoffReason: handoffReason,
             client: client,
             preferredWorkerID: preferredWorker,
             quicEnabled: quicAllowed,
             onSynced: { [weak self] updatedState in
                 guard let self, self.selectedSessionID == sid else { return }
+                self.browserFloatDismissed = true
+                self.browserForceRemoteFloat = false
                 if let st = updatedState {
                     self.applyBrowserState(st, activateIfActive: st.active)
                 } else {
                     self.setBrowserController(.ai)
                 }
+                self.syncBrowserStreaming()
             },
             onClosed: { [weak self] in
-                self?.syncBrowserStreaming()
+                guard let self, self.selectedSessionID == sid else { return }
+                self.browserFloatDismissed = true
+                self.syncBrowserStreaming()
+            },
+            onSwitchToRemote: { [weak self] in
+                self?.switchToRemoteBrowserFloat()
             }
         )
-        // Pause background remote JPEG screencast while the local verification window is open
-        // so video frames do not compete with WebKit HTTPS proxy traffic on lossy NAT UDP links.
-        syncBrowserStreaming()
+        return browserLocalAuthWindow.isVisible
     }
 
     func endBrowserSession() {
-        browserLocalAuthWindow.close()
+        browserLocalAuthWindow.closeQuietly()
         browserWindow.hide()
         browserHostActive = false
         browserHost = .none
         browserFloating = false
         browserFloatDismissed = false
+        browserForceRemoteFloat = false
         browserOpenedManually = false
         stopBrowserStream()
         if let prev = browserPrevInspector {

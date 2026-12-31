@@ -634,11 +634,16 @@ struct ApprovalCardView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if isBrowserTakeover {
                     HStack(spacing: 8) {
-                        Button("打开接管窗口") {
-                            store.showBrowserManually()
+                        Button("打开验证窗口") {
+                            store.openLocalBrowserAuth()
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(.orange)
+                        .tint(.green)
+
+                        Button("远程画面") {
+                            store.switchToRemoteBrowserFloat()
+                        }
+                        .buttonStyle(.bordered)
 
                         Button("完成，交还给 AI") {
                             store.setBrowserController(.ai)

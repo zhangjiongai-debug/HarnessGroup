@@ -1432,6 +1432,11 @@ extension ClientKitTestRunner {
         assert(BrowserPiP.state(userControls: false, handoffPending: true, loginPage: false, paymentPrompt: false) == .intervention)
         assert(BrowserPiP.state(userControls: false, handoffPending: false, loginPage: true, paymentPrompt: false) == .intervention)
         assert(BrowserPiP.state(userControls: false, handoffPending: false, loginPage: false, paymentPrompt: true) == .intervention)
+        assert(!BrowserPiP.prefersLocalAuth(takeoverPending: false, handoffPending: false, loginPage: false, paymentPrompt: false))
+        assert(BrowserPiP.prefersLocalAuth(takeoverPending: true, handoffPending: false, loginPage: false, paymentPrompt: false))
+        assert(BrowserPiP.prefersLocalAuth(takeoverPending: false, handoffPending: true, loginPage: false, paymentPrompt: false))
+        assert(BrowserPiP.prefersLocalAuth(takeoverPending: false, handoffPending: false, loginPage: true, paymentPrompt: false))
+        assert(!BrowserPiP.prefersLocalAuth(takeoverPending: true, handoffPending: true, loginPage: true, paymentPrompt: true))
 
         let clampedSmall = BrowserPiP.clampSize(CGSize(width: 100, height: 80))
         assert(clampedSmall == BrowserPiP.minSize)

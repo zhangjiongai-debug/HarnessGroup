@@ -37,6 +37,7 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
     @Published var proxyStatus: ProxyStatus = .preparing
     @Published var syncing: Bool = false
     @Published var errorMessage: String?
+    @Published var handoffReason: String
     @Published var remoteCaptchaURL: String?
     @Published var showCaptchaHelperBanner: Bool = false
     @Published var viewingStandaloneCaptcha: Bool = false
@@ -49,27 +50,34 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
     private let quicEnabled: Bool
     private let onSynced: (BrowserPageStateDTO?) -> Void
     private let onCancel: () -> Void
+    private let onSwitchToRemote: (() -> Void)?
     private var observations: [NSKeyValueObservation] = []
     private var captchaDetectTask: Task<Void, Never>?
     private var started = false
 
+    var canSwitchToRemote: Bool { onSwitchToRemote != nil }
+
     init(
         sessionID: String,
         initialURL: String,
+        handoffReason: String = "",
         bridge: QuicBrowserProxyBridge,
         quicEnabled: Bool,
         onSynced: @escaping (BrowserPageStateDTO?) -> Void,
-        onCancel: @escaping () -> Void
+        onCancel: @escaping () -> Void,
+        onSwitchToRemote: (() -> Void)? = nil
     ) {
         let normalized = Self.normalizeInitialURL(initialURL)
         self.sessionID = sessionID
         self.initialURLString = normalized
         self.primaryTargetURLString = normalized
         self.addressText = normalized
+        self.handoffReason = handoffReason.trimmingCharacters(in: .whitespacesAndNewlines)
         self.bridge = bridge
         self.quicEnabled = quicEnabled
         self.onSynced = onSynced
         self.onCancel = onCancel
+        self.onSwitchToRemote = onSwitchToRemote
         super.init()
     }
 
@@ -282,6 +290,10 @@ final class BrowserLocalAuthViewModel: NSObject, ObservableObject, WKNavigationD
 
     func cancel() {
         onCancel()
+    }
+
+    func switchToRemoteScreen() {
+        onSwitchToRemote?()
     }
 
     func completeAndSync() {
@@ -642,6 +654,22 @@ struct BrowserLocalAuthContentView: View {
                 Divider()
             }
 
+            if !model.handoffReason.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "hand.raised.fill")
+                        .foregroundStyle(.orange)
+                    Text(model.handoffReason)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.orange.opacity(0.10))
+                Divider()
+            }
+
             if model.viewingStandaloneCaptcha {
                 HStack(spacing: 8) {
                     Image(systemName: "slider.horizontal.below.rectangle")
@@ -842,6 +870,16 @@ struct BrowserLocalAuthContentView: View {
 
             Spacer(minLength: 8)
 
+            if model.canSwitchToRemote {
+                Button("切换远程画面") {
+                    model.switchToRemoteScreen()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+                .disabled(model.syncing)
+                .help("切换到远程浏览器实时画面窗口（不刷新页面，适合纯内存弹窗或付款确认）")
+            }
+
             Button("取消") {
                 model.cancel()
             }
@@ -881,18 +919,24 @@ final class BrowserLocalAuthWindowController: NSObject, NSWindowDelegate {
     func present(
         sessionID: String,
         initialURL: String,
+        handoffReason: String = "",
         client: HarnessConnectClient,
         preferredWorkerID: String,
         quicEnabled: Bool,
         onSynced: @escaping (BrowserPageStateDTO?) -> Void,
-        onClosed: (() -> Void)? = nil
+        onClosed: (() -> Void)? = nil,
+        onSwitchToRemote: (() -> Void)? = nil
     ) {
         if let existing = window, existing.isVisible, activeModel?.sessionID == sessionID {
+            let trimmedReason = handoffReason.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmedReason.isEmpty {
+                activeModel?.handoffReason = trimmedReason
+            }
             NSApp.activate(ignoringOtherApps: true)
             existing.makeKeyAndOrderFront(nil)
             return
         }
-        close()
+        closeQuietly()
         self.onClosedCallback = onClosed
 
         let bridge = QuicBrowserProxyBridge(
@@ -903,14 +947,21 @@ final class BrowserLocalAuthWindowController: NSObject, NSWindowDelegate {
         let vm = BrowserLocalAuthViewModel(
             sessionID: sessionID,
             initialURL: initialURL,
+            handoffReason: handoffReason,
             bridge: bridge,
             quicEnabled: quicEnabled,
             onSynced: { [weak self] updatedState in
+                self?.closeQuietly()
                 onSynced(updatedState)
-                self?.close()
             },
             onCancel: { [weak self] in
                 self?.close()
+            },
+            onSwitchToRemote: onSwitchToRemote.map { handler in
+                { [weak self] in
+                    self?.closeQuietly()
+                    handler()
+                }
             }
         )
         self.activeModel = vm
@@ -940,6 +991,12 @@ final class BrowserLocalAuthWindowController: NSObject, NSWindowDelegate {
         self.window = win
         NSApp.activate(ignoringOtherApps: true)
         win.makeKeyAndOrderFront(nil)
+    }
+
+    /// Closes the window without invoking `onClosedCallback` (used when transitioning via sync or remote switch).
+    func closeQuietly() {
+        onClosedCallback = nil
+        close()
     }
 
     func close() {

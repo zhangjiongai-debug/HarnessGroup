@@ -31,10 +31,23 @@ fn is_release_target(target: &str) -> bool {
 }
 
 fn same_tool_kind(a: &str, b: &str) -> bool {
-    match (a.split_once(':'), b.split_once(':')) {
-        (Some((ta, _)), Some((tb, _))) => !ta.is_empty() && ta == tb,
-        _ => false,
+    let (Some((ta, _)), Some((tb, _))) = (a.split_once(':'), b.split_once(':')) else {
+        return false;
+    };
+    if ta.is_empty() || tb.is_empty() {
+        return false;
     }
+    if ta == tb {
+        return true;
+    }
+    // All browser_* tools act on and verify the same live browser session/page.
+    if ta.starts_with("browser_") && tb.starts_with("browser_") {
+        return true;
+    }
+    matches!(
+        (ta, tb),
+        ("edit_file", "write_file") | ("write_file", "edit_file")
+    )
 }
 
 impl TodoRound {
@@ -136,6 +149,79 @@ impl TodoRound {
     pub fn apply(self, tools: &ToolSuite) -> Option<Vec<TodoItem>> {
         let mut items = tools.todos.lock().unwrap_or_else(|e| e.into_inner());
         let from_release = self.release.is_some() && self.error.is_none();
+        let pending_release = |items: &[TodoItem]| {
+            items.iter().position(|t| {
+                t.status == PENDING && is_release_target(&t.target) && t.outcome != "verified"
+            })
+        };
+        let pending_recoverable = |items: &[TodoItem], check_target: &str| {
+            items.iter().position(|t| {
+                t.status == PENDING
+                    && matches!(t.outcome.as_str(), "failed" | "unverified")
+                    && !is_release_target(&t.target)
+                    && same_tool_kind(&t.target, check_target)
+            })
+        };
+
+        // When a previous round recorded a tool failure on the active (or held-back) step,
+        // a clean foreground retry in the same tool family recovers it:
+        // - if the step had already declared `complete_on_success=true` (`source == "tool"`),
+        //   the passing retry promotes it to `verified`;
+        // - if the failure was an undeclared exploratory attempt (`source == "attempt"`),
+        //   the passing retry clears the stale `"failed"` taint so the step does not end as failed.
+        if self.error.is_none() && !self.background && self.release.is_none() && !self.declared {
+            if let Some(ref check) = self.check {
+                let candidate_pos = if check.after_switch {
+                    items.iter().position(|t| t.status == ACTIVE)
+                } else if let Some(init_id) = self.initial.as_ref() {
+                    items.iter().position(|t| &t.id == init_id)
+                } else {
+                    items
+                        .iter()
+                        .position(|t| t.status == ACTIVE)
+                        .or_else(|| pending_recoverable(&items, &check.target))
+                };
+                if let Some(pos) = candidate_pos {
+                    let has_other_active = items
+                        .iter()
+                        .enumerate()
+                        .any(|(i, t)| i != pos && t.status == ACTIVE);
+                    let item = &mut items[pos];
+                    if item.outcome == "failed"
+                        && !is_release_target(&item.target)
+                        && same_tool_kind(&item.target, &check.target)
+                    {
+                        if item.source == "tool" {
+                            item.attempt = item.attempt.saturating_add(1);
+                            item.tool_use_id = check.id.clone();
+                            item.target = check.target.clone();
+                            item.outcome = "verified".into();
+                            item.reason.clear();
+                            if item.status == DONE {
+                                item.outcome.clear();
+                            } else if item.status == PENDING {
+                                if has_other_active {
+                                    item.status = DONE;
+                                    item.outcome.clear();
+                                } else {
+                                    item.status = ACTIVE;
+                                }
+                            }
+                            return Some(items.clone());
+                        } else if item.source == "attempt" {
+                            item.attempt = item.attempt.saturating_add(1);
+                            item.outcome.clear();
+                            item.reason.clear();
+                            item.source.clear();
+                            item.target.clear();
+                            item.tool_use_id.clear();
+                            return Some(items.clone());
+                        }
+                    }
+                }
+            }
+        }
+
         let result = self.error.or_else(|| {
             if self.background {
                 return None;
@@ -143,16 +229,19 @@ impl TodoRound {
             self.release
                 .or_else(|| self.check.filter(|_| self.declared))
         })?;
-        let pending_release = |items: &[TodoItem]| {
-            items.iter().position(|t| {
-                t.status == PENDING && is_release_target(&t.target) && t.outcome != "verified"
-            })
-        };
         let pos = if result.after_switch || self.declared {
             items
                 .iter()
                 .position(|t| t.status == ACTIVE)
-                .or_else(|| from_release.then(|| pending_release(&items))?)
+                .or_else(|| {
+                    if from_release {
+                        pending_release(&items)
+                    } else if result.outcome == "verified" {
+                        pending_recoverable(&items, &result.target)
+                    } else {
+                        None
+                    }
+                })
         } else if let Some(init_id) = self.initial.as_ref() {
             items
                 .iter()
@@ -241,7 +330,7 @@ impl TodoRound {
         if result.outcome == "verified" {
             if item.status == DONE {
                 item.outcome.clear();
-            } else if from_release && item.status == PENDING {
+            } else if item.status == PENDING {
                 if has_other_active {
                     item.status = DONE;
                     item.outcome.clear();
@@ -296,7 +385,13 @@ impl ToolSuite {
     pub(super) fn exec_todo_write(&self, input: &Value) -> ToolExecutionOutput {
         let mut guard = self.todos.lock().unwrap_or_else(|e| e.into_inner());
         if input["complete_on_success"] == true && input["todos"].is_null() {
-            if !guard.iter().any(|item| item.status == ACTIVE) {
+            let has_verifiable = guard.iter().any(|item| {
+                item.status == ACTIVE
+                    || (item.status == PENDING
+                        && matches!(item.outcome.as_str(), "failed" | "unverified")
+                        && !item.target.is_empty())
+            });
+            if !has_verifiable {
                 return ToolExecutionOutput::err("No active step to verify");
             }
             return ToolExecutionOutput::ok("Checking active step.");
@@ -921,5 +1016,107 @@ mod tests {
         assert_eq!(final_items[1].status, DONE);
         assert!(final_items[1].outcome.is_empty());
         assert_eq!(final_items[2].status, ACTIVE);
+    }
+
+    #[test]
+    fn browser_family_failure_recovers_across_handoff_and_snapshot_checks() {
+        let tmp = tempfile::tempdir().unwrap();
+        let tools = suite(tmp.path());
+
+        // 1. Declared browser_click fails (e.g. blocked by slider captcha), then model
+        // attempts to mark completed (held back to PENDING), and recovers via browser_snapshot.
+        let mut click_fail = TodoRound::new(&tools.current_todos());
+        click_fail.observe(
+            "todo_write",
+            &json!({"complete_on_success": true}),
+            "decl_click",
+            false,
+            false,
+            None,
+        );
+        click_fail.observe(
+            "browser_click",
+            &json!({"ref": "e12"}),
+            "b_click_1",
+            true,
+            false,
+            None,
+        );
+        let after_fail = click_fail.apply(&tools).unwrap();
+        assert_eq!(after_fail[1].outcome, "failed");
+        assert_eq!(after_fail[1].source, "tool");
+
+        let held = tools.exec_todo_write(&json!({"todos": [
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "pending"}
+        ]}));
+        assert_eq!(held.updated_todos.unwrap()[1].status, PENDING);
+
+        // Standalone complete_on_success=true works even after being held back to PENDING,
+        // and browser_snapshot matches the browser_* family.
+        let check_ack = tools.exec_todo_write(&json!({"complete_on_success": true}));
+        assert!(!check_ack.is_error, "{}", check_ack.content);
+        let mut snap_recover = TodoRound::new(&tools.current_todos());
+        snap_recover.observe(
+            "todo_write",
+            &json!({"complete_on_success": true}),
+            "decl_snap",
+            false,
+            false,
+            None,
+        );
+        snap_recover.observe(
+            "browser_snapshot",
+            &json!({}),
+            "b_snap_1",
+            false,
+            false,
+            None,
+        );
+        let mut recovered = snap_recover.apply(&tools).unwrap();
+        assert_eq!(recovered[1].status, ACTIVE);
+        assert_eq!(recovered[1].outcome, "verified");
+        assert!(settle(&mut recovered, ""));
+        assert_eq!(recovered[1].status, DONE);
+        assert!(recovered[1].outcome.is_empty());
+
+        // 2. Exploratory undeclared browser_click failure is cleared when subsequent browser_* succeeds,
+        // while an unrelated lookup (glob) does not clear it.
+        let _ = tools.exec_todo_write(&json!({"todos": [
+            {"content": "done", "status": "completed"},
+            {"content": "publish", "status": "completed"},
+            {"content": "later", "status": "in_progress"}
+        ]}));
+        let mut explore_fail = TodoRound::new(&tools.current_todos());
+        explore_fail.observe(
+            "browser_click",
+            &json!({"ref": "e99"}),
+            "b_click_2",
+            true,
+            false,
+            None,
+        );
+        let tainted = explore_fail.apply(&tools).unwrap();
+        assert_eq!(tainted[2].outcome, "failed");
+        assert_eq!(tainted[2].source, "attempt");
+
+        let mut unrelated_lookup = TodoRound::new(&tools.current_todos());
+        unrelated_lookup.observe("glob", &json!({"pattern": "*.md"}), "g_1", false, false, None);
+        assert!(unrelated_lookup.apply(&tools).is_none());
+        assert_eq!(tools.current_todos()[2].outcome, "failed");
+
+        let mut handoff_ok = TodoRound::new(&tools.current_todos());
+        handoff_ok.observe(
+            "browser_handoff",
+            &json!({"reason": "请完成滑块验证"}),
+            "b_handoff_1",
+            false,
+            false,
+            None,
+        );
+        let cleared = handoff_ok.apply(&tools).unwrap();
+        assert!(cleared[2].outcome.is_empty());
+        assert!(cleared[2].reason.is_empty());
     }
 }
